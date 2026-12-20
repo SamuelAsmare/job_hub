@@ -104,6 +104,7 @@ Repository audited at `HEAD -> main` (commit `9754f07`, tagged `m1`; `proposal` 
 - **Access**: Via Express REST API (`Employer`) `[DECISION]`.
 - **Who writes**: Backend when `request.auth.uid == employerId` and user role is `employer` `[PROPOSED]`.
 - **Who reads**: Backend (public/authenticated job seekers viewing company info, and owner) `[PROPOSED]`.
+- **Canonical company rule (`[PROPOSED]`)**: `employerProfiles/{uid}` is the canonical source of `companyName` and `logoUrl`. When creating a vacancy (`POST /employer/vacancies`), the backend populates `companyName` and `companyLogo` from `employerProfiles/{uid}` (falling back to the request body if no profile exists). When an employer updates their profile (`PUT /employer/profile`), the backend batch-updates `companyName` and `companyLogo` on all existing `jobs` where `employerId == uid`.
 - **Fields** (`EmployerProfile` in `lib/features/employer/domain/models/employer_profile.dart:8-17`):
   - `employerId`: `string` (`== uid`) — `[VERIFIED lib/features/employer/domain/models/employer_profile.dart:9]`
   - `companyName`: `string` — `[VERIFIED lib/features/employer/domain/models/employer_profile.dart:10]`
@@ -137,6 +138,7 @@ Repository audited at `HEAD -> main` (commit `9754f07`, tagged `m1`; `proposal` 
   - `latitude`: `number | null` — `[VERIFIED lib/features/jobs/domain/models/job.dart:20]`
   - `longitude`: `number | null` — `[VERIFIED lib/features/jobs/domain/models/job.dart:21]`
   - `status`: `string` (`"open"` | `"closed"`, default `"open"` on `POST /employer/vacancies`) — `[PROPOSED]` (present in `PROPOSAL.md:101`, missing from Dart `Job`)
+  - `updatedAt`: `Timestamp` — `[PROPOSED]` (extra field not in Dart `Job`)
 
 #### 3.5 `applications` (`[PROPOSED]`)
 - **Document ID**: `{jobId}_{applicantId}` to enforce one application per job per seeker `[PROPOSED]`.
@@ -157,6 +159,7 @@ Repository audited at `HEAD -> main` (commit `9754f07`, tagged `m1`; `proposal` 
   - `status`: `string` (`ApplicationStatus`: `"pending"` | `"reviewed"` | `"shortlisted"` | `"accepted"` | `"rejected"`) — `[VERIFIED lib/features/applications/domain/models/application.dart:5-11,36]`
   - `aiReview`: `map | null` (`strengths`, `weaknesses`, `missingInformation`, `grammarSuggestions`, `improvementRecommendations`, all `array<string>`) — `[VERIFIED lib/features/applications/domain/models/application.dart:14-21,37]`
   - `employerFeedback`: `string | null` — `[VERIFIED lib/features/applications/domain/models/application.dart:38]`
+  - `updatedAt`: `Timestamp` — `[PROPOSED]` (extra field not in Dart `Application`)
 
 #### 3.6 `savedJobs` (`[PROPOSED]`)
 - **Document ID**: `{uid}_{jobId}` to prevent duplicate saves `[PROPOSED]`.
