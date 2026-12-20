@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "564752798530",
+    "project_id": "jobhub-smny",
+    "storage_bucket": "jobhub-smny.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:564752798530:android:52a8742a670bf390b2aedb",
+        "android_client_info": {
+          "package_name": "com.smny.job_hub"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAadMc_W4ZknnwrDLVh-NDUGKRu1VdunMI"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
