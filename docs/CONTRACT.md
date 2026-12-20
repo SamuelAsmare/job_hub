@@ -186,6 +186,21 @@ Repository audited at `HEAD -> main` (commit `9754f07`, tagged `m1`; `proposal` 
   - `isRead`: `bool` — `[VERIFIED lib/features/notifications/domain/models/notification.dart:13]`
   - `createdAt`: `Timestamp` — `[VERIFIED lib/features/notifications/domain/models/notification.dart:14]`
 
+#### 3.8 Firestore Composite Indexes (`[PROPOSED]`)
+Natnael maintains `firestore.indexes.json` `[PROPOSED]` in coordination with all feature owners. Plan and verify these compound indexes against actual queries:
+
+| Collection | Fields (in order) | Used By |
+| --- | --- | --- |
+| `jobs` | `status` ASC, `postedAt` DESC | `GET /jobs` (open jobs) |
+| `jobs` | `status` ASC, `employmentType` ASC, `postedAt` DESC | `GET /jobs?employmentType=...` |
+| `jobs` | `employerId` ASC, `postedAt` DESC | `GET /employer/vacancies` |
+| `applications` | `applicantId` ASC, `appliedAt` DESC | `GET /applications/me` |
+| `applications` | `jobId` ASC, `appliedAt` DESC | `GET /applications/job/:jobId` |
+| `applications` | `employerId` ASC, `appliedAt` DESC | Employer-scoped applicant queries |
+| `applications` | `jobId` ASC, `status` ASC, `appliedAt` DESC | Filtering job applicants by status |
+| `savedJobs` | `userId` ASC, `savedAt` DESC | Direct Flutter `SavedJobRepository` |
+| `notifications` | `userId` ASC, `createdAt` DESC | Direct Flutter `NotificationRepository` |
+
 ---
 
 ## 4. Shared Enumerations and Dart Mismatches
