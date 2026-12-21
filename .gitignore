@@ -2,6 +2,9 @@
 .env
 .env.*
 
+# Node.js
+node_modules/
+
 # Dart and Flutter generated files
 .dart_tool/
 .packages

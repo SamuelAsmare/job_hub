@@ -1,0 +1,22 @@
+{
+  "name": "job-hub-functions",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Cloud Functions / Express REST API for JobHub",
+  "main": "index.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/*.test.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "firebase-admin": "^12.7.0",
+    "firebase-functions": "^6.1.1"
+  },
+  "devDependencies": {
+    "supertest": "^7.0.0"
+  }
+}
