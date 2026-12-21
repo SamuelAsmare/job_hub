@@ -3,13 +3,16 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/settings/data/repositories/settings_repository_impl.dart';
 import 'package:job_hub/features/settings/domain/models/app_settings.dart';
 import 'package:job_hub/features/settings/presentation/providers/settings_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('SettingsProvider', () {
     late ProviderContainer container;
     late SettingsRepositoryImpl repository;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       repository = SettingsRepositoryImpl(
         initialData: {
           'user_001': const AppSettings(
@@ -45,7 +48,9 @@ void main() {
     test('toggleNotifications updates provider state and repository', () async {
       await container.read(settingsProvider.future);
 
-      await container.read(settingsProvider.notifier).toggleNotifications(false);
+      await container
+          .read(settingsProvider.notifier)
+          .toggleNotifications(false);
 
       final state = container.read(settingsProvider).value;
       expect(state?.notificationsEnabled, false);

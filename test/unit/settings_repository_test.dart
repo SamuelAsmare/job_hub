@@ -1,12 +1,15 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/settings/data/repositories/settings_repository_impl.dart';
 import 'package:job_hub/features/settings/domain/models/app_settings.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   group('SettingsRepositoryImpl', () {
     late SettingsRepositoryImpl repository;
 
     setUp(() {
+      SharedPreferences.setMockInitialValues({});
       repository = SettingsRepositoryImpl(
         initialData: {
           'user_001': const AppSettings(
@@ -37,7 +40,9 @@ void main() {
       expect(settings?.themeMode, 'light');
     });
 
-    test('getSettings generates default settings for a new user without existing settings', () async {
+    test(
+        'getSettings generates default settings for a new user without existing settings',
+        () async {
       final settings = await repository.getSettings('user_new');
 
       expect(settings, isNotNull);
@@ -61,7 +66,8 @@ void main() {
       expect(retrieved, updated);
     });
 
-    test('updating one user settings does not modify another user settings', () async {
+    test('updating one user settings does not modify another user settings',
+        () async {
       const updated = AppSettings(
         userId: 'user_001',
         notificationsEnabled: false,
