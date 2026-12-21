@@ -1,24 +1,39 @@
-const express = require('express');
-const cors = require('cors');
-const { sendSuccess } = require('./utils/response');
-const { errorMiddleware, HttpError } = require('./middleware/error.middleware');
+const express = require("express");
+const cors = require("cors");
+const { sendSuccess } = require("./utils/response");
+const { errorMiddleware, HttpError } = require("./middleware/error.middleware");
+const { authMiddleware } = require("./middleware/auth.middleware");
+const { firestore } = require("./config/firebase");
+const { createAuthService } = require("./services/auth.service");
+const { createProfileService } = require("./services/profile.service");
+const { createAuthRouter } = require("./routes/auth.routes");
+const { createProfileRouter } = require("./routes/profile.routes");
 
 const app = express();
 
 app.use(cors());
 app.use(express.json());
 
-app.get('/health', (req, res) => {
-  return sendSuccess(res, { status: 'ok' });
+app.get("/health", (req, res) => {
+  return sendSuccess(res, { status: "ok" });
 });
 
-for (const path of ['/auth', '/profile', '/jobs', '/employer', '/applications']) {
+const authService = createAuthService({ firestore });
+const profileService = createProfileService({ firestore });
+
+app.use("/auth", createAuthRouter({ authMiddleware, authService }));
+app.use("/profile", createProfileRouter({ authMiddleware, profileService }));
+
+for (const path of ["/jobs", "/employer", "/applications"]) {
   app.use(path, express.Router());
 }
 
 app.use((req, res, next) => {
-  next(new HttpError(404, 'NOT_FOUND', 'The requested resource was not found.'));
+  next(
+    new HttpError(404, "NOT_FOUND", "The requested resource was not found."),
+  );
 });
+
 app.use(errorMiddleware);
 
 module.exports = app;
