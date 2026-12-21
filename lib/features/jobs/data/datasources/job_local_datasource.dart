@@ -5,7 +5,6 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../domain/models/job.dart';
 import '../mappers/job_mapper.dart';
-import '../sample_data/sample_jobs.dart';
 
 class JobLocalDataSource {
   JobLocalDataSource({SharedPreferences? preferences})
@@ -22,9 +21,7 @@ class JobLocalDataSource {
     final preferences = await _prefs;
     final cachedJson = preferences.getString(_cacheKey);
 
-    if (cachedJson == null) {
-      return List.unmodifiable(sampleJobs);
-    }
+    if (cachedJson == null) return const [];
 
     try {
       final decoded = jsonDecode(cachedJson) as List<dynamic>;
@@ -36,7 +33,7 @@ class JobLocalDataSource {
           )
           .toList();
     } catch (_) {
-      return List.unmodifiable(sampleJobs);
+      return const [];
     }
   }
 

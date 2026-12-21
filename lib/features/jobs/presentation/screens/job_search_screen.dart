@@ -16,6 +16,10 @@ class JobSearchScreen extends ConsumerStatefulWidget {
 class _JobSearchScreenState extends ConsumerState<JobSearchScreen> {
   final TextEditingController _searchController = TextEditingController();
 
+  Future<void> _saveSearch(String query) async {
+    await ref.read(recentSearchesProvider.notifier).saveSearch(query);
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -26,6 +30,7 @@ class _JobSearchScreenState extends ConsumerState<JobSearchScreen> {
   Widget build(BuildContext context) {
     final query = ref.watch(jobSearchQueryProvider);
     final jobsAsync = ref.watch(jobSearchProvider(query));
+    final recentSearchesAsync = ref.watch(recentSearchesProvider);
 
     return Scaffold(
       appBar: AppBar(
@@ -42,27 +47,92 @@ class _JobSearchScreenState extends ConsumerState<JobSearchScreen> {
         children: [
           Padding(
             padding: const EdgeInsets.all(16),
-            child: TextField(
-              controller: _searchController,
-              onChanged: (value) =>
-                  ref.read(jobSearchQueryProvider.notifier).setQuery(value),
-              decoration: InputDecoration(
-                hintText: 'Search title, company, or location',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: query.isNotEmpty
-                    ? IconButton(
-                        onPressed: () {
-                          _searchController.clear();
-                          ref.read(jobSearchQueryProvider.notifier).clear();
-                        },
-                        icon: const Icon(Icons.clear),
-                        tooltip: 'Clear search',
-                      )
-                    : null,
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.circular(12),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: _searchController,
+                  onChanged: (value) =>
+                      ref.read(jobSearchQueryProvider.notifier).setQuery(value),
+                  onSubmitted: (value) async {
+                    await _saveSearch(value);
+                  },
+                  decoration: InputDecoration(
+                    hintText: 'Search title, company, or location',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: query.isNotEmpty
+                        ? IconButton(
+                            onPressed: () {
+                              _searchController.clear();
+                              ref.read(jobSearchQueryProvider.notifier).clear();
+                            },
+                            icon: const Icon(Icons.clear),
+                            tooltip: 'Clear search',
+                          )
+                        : null,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 ),
-              ),
+                const SizedBox(height: 12),
+                recentSearchesAsync.when(
+                  loading: () => const SizedBox.shrink(),
+                  error: (_, __) => const SizedBox.shrink(),
+                  data: (searches) {
+                    if (searches.isEmpty) return const SizedBox.shrink();
+
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Recent searches',
+                              style: Theme.of(context).textTheme.titleSmall,
+                            ),
+                            TextButton(
+                              onPressed: () async {
+                                await ref
+                                    .read(recentSearchesProvider.notifier)
+                                    .clear();
+                              },
+                              child: const Text('Clear'),
+                            ),
+                          ],
+                        ),
+                        Wrap(
+                          spacing: 8,
+                          runSpacing: 8,
+                          children: searches
+                              .map(
+                                (search) => ActionChip(
+                                  label: Text(search),
+                                  onPressed: () async {
+                                    _searchController.text = search;
+                                    _searchController.selection =
+                                        TextSelection.fromPosition(
+                                      TextPosition(
+                                        offset: _searchController.text.length,
+                                      ),
+                                    );
+                                    ref
+                                        .read(
+                                          jobSearchQueryProvider.notifier,
+                                        )
+                                        .setQuery(search);
+                                    await _saveSearch(search);
+                                  },
+                                ),
+                              )
+                              .toList(),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              ],
             ),
           ),
           Expanded(

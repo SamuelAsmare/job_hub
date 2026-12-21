@@ -193,6 +193,7 @@ describe('Firestore Security Rules', () => {
       await assertFails(
         updateDoc(ref, { isRead: true, message: 'Tampered message' }),
       );
+      await assertFails(updateDoc(ref, { isRead: false }));
     });
 
     it('denies owner create and delete', async () => {

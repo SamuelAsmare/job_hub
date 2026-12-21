@@ -37,6 +37,33 @@ class FakeAuthRepository implements AuthRepository {
   Future<User?> getCurrentUser() async => user;
 }
 
+class _InvalidIdentityRepository implements AuthRepository {
+  final invalidUser = const User(
+    id: '  ',
+    fullName: 'Invalid user',
+    email: 'invalid@example.com',
+    role: UserRole.jobSeeker,
+  );
+
+  @override
+  Future<User?> login(String email, String password) async => invalidUser;
+
+  @override
+  Future<User?> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async =>
+      invalidUser;
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<User?> getCurrentUser() async => invalidUser;
+}
+
 void main() {
   late ProviderContainer container;
   late FakeAuthRepository repository;
@@ -63,7 +90,36 @@ void main() {
   });
 
   group('AuthController', () {
-    test('starts unauthenticated', () {
+    test('rejects authenticated users with blank IDs', () async {
+      final invalidContainer = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(
+            _InvalidIdentityRepository(),
+          ),
+        ],
+      );
+      addTearDown(invalidContainer.dispose);
+
+      final loginSucceeded = await invalidContainer
+          .read(authProvider.notifier)
+          .login(email: 'invalid@example.com', password: 'password123');
+      expect(loginSucceeded, isFalse);
+      expect(invalidContainer.read(authProvider).isAuthenticated, isFalse);
+      expect(invalidContainer.read(authProvider).user, isNull);
+
+      final registrationSucceeded =
+          await invalidContainer.read(authProvider.notifier).register(
+                fullName: 'Invalid user',
+                email: 'invalid@example.com',
+                password: 'password123',
+                role: UserRole.jobSeeker,
+              );
+      expect(registrationSucceeded, isFalse);
+      expect(invalidContainer.read(authProvider).isAuthenticated, isFalse);
+      expect(invalidContainer.read(authProvider).user, isNull);
+    });
+
+    test('initial state is unauthenticated', () {
       final state = container.read(authProvider);
 
       expect(state.user, isNull);
@@ -79,6 +135,7 @@ void main() {
 
       expect(success, isTrue);
       expect(container.read(authProvider).user, testUser);
+      expect(container.read(authProvider).isAuthenticated, isTrue);
       expect(container.read(app.currentUserIdProvider), testUser.id);
       expect(
         container.read(app.currentUserRoleProvider),
@@ -86,7 +143,46 @@ void main() {
       );
     });
 
+    test('rejects invalid login credentials', () async {
+      repository.user = null;
+      final success = await container
+          .read(authProvider.notifier)
+          .login(email: 'unknown@example.com', password: 'wrongpassword');
+
+      final state = container.read(authProvider);
+
+      expect(success, isFalse);
+      expect(state.isAuthenticated, isFalse);
+      expect(state.errorMessage, 'Invalid email or password.');
+    });
+
+    test('registers a new employer successfully', () async {
+      const employer = User(
+        id: 'firebase-employer-456',
+        fullName: 'New Employer',
+        email: 'employer@example.com',
+        role: UserRole.employer,
+      );
+      repository.user = employer;
+
+      final success = await container.read(authProvider.notifier).register(
+            fullName: 'New Employer',
+            email: 'employer@example.com',
+            password: 'password123',
+            role: UserRole.employer,
+          );
+
+      expect(success, isTrue);
+      expect(container.read(authProvider).user, employer);
+      expect(container.read(app.currentUserIdProvider), employer.id);
+      expect(
+        container.read(app.currentUserRoleProvider),
+        app.UserRole.employer,
+      );
+    });
+
     test('registration updates application session', () async {
+      repository.user = testUser;
       final success = await container.read(authProvider.notifier).register(
             fullName: 'Abebe Kebede',
             email: 'abebe@example.com',
@@ -95,10 +191,28 @@ void main() {
           );
 
       expect(success, isTrue);
+      expect(container.read(authProvider).user, testUser);
       expect(container.read(app.currentUserIdProvider), testUser.id);
       expect(
         container.read(app.currentUserRoleProvider),
         app.UserRole.jobSeeker,
+      );
+    });
+
+    test('rejects registration with an existing email', () async {
+      repository.user = null;
+      final success = await container.read(authProvider.notifier).register(
+            fullName: 'Another Abebe',
+            email: 'abebe@example.com',
+            password: 'password123',
+            role: UserRole.jobSeeker,
+          );
+
+      expect(success, isFalse);
+      expect(container.read(authProvider).isAuthenticated, isFalse);
+      expect(
+        container.read(authProvider).errorMessage,
+        'This email is already registered.',
       );
     });
 

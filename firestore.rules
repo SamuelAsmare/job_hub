@@ -18,6 +18,7 @@ service cloud.firestore {
         && resource.data.userId == request.auth.uid;
       allow update: if request.auth != null
         && request.auth.uid == resource.data.userId
+        && request.resource.data.isRead == true
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isRead']);
       allow create, delete: if false;
     }

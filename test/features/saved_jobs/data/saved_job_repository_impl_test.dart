@@ -33,6 +33,7 @@ void main() {
         () async {
       final user1Jobs = await repository.getSavedJobs('user_001');
       expect(user1Jobs.map((job) => job.jobId), ['job_002', 'job_001']);
+      expect(user1Jobs.first.savedAt, savedAt2);
       expect(user1Jobs.every((job) => job.userId == 'user_001'), isTrue);
 
       final user2Jobs = await repository.getSavedJobs('user_002');

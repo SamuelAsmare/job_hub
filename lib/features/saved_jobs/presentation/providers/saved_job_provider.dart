@@ -15,7 +15,7 @@ class SavedJobsNotifier extends AsyncNotifier<List<SavedJob>> {
   @override
   Future<List<SavedJob>> build() async {
     final userId = ref.watch(app_providers.currentUserIdProvider);
-    if (userId == null) return const [];
+    if (userId == null || userId.trim().isEmpty) return const [];
 
     final repository = ref.watch(savedJobRepositoryProvider);
     return repository.getSavedJobs(userId);
@@ -24,7 +24,7 @@ class SavedJobsNotifier extends AsyncNotifier<List<SavedJob>> {
   /// Saves a job and refreshes state.
   Future<void> saveJob(SavedJob savedJob) async {
     final userId = ref.read(app_providers.currentUserIdProvider);
-    if (userId == null) return;
+    if (userId == null || userId.trim().isEmpty) return;
 
     final repository = ref.read(savedJobRepositoryProvider);
     await repository.saveJob(savedJob.copyWith(userId: userId));
@@ -35,7 +35,7 @@ class SavedJobsNotifier extends AsyncNotifier<List<SavedJob>> {
   /// Removes a saved job matching [jobId] for the current user and updates state.
   Future<void> removeSavedJob(String jobId) async {
     final userId = ref.read(app_providers.currentUserIdProvider);
-    if (userId == null) return;
+    if (userId == null || userId.trim().isEmpty) return;
 
     final repository = ref.read(savedJobRepositoryProvider);
     await repository.removeSavedJob(userId, jobId);
@@ -52,7 +52,8 @@ class SavedJobsNotifier extends AsyncNotifier<List<SavedJob>> {
 
   /// Manually reloads saved jobs from the repository.
   Future<void> refresh() async {
-    if (ref.read(app_providers.currentUserIdProvider) == null) {
+    final userId = ref.read(app_providers.currentUserIdProvider);
+    if (userId == null || userId.trim().isEmpty) {
       state = const AsyncData([]);
       return;
     }

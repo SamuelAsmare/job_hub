@@ -28,7 +28,7 @@ class AuthState {
   final bool isLoading;
   final String? errorMessage;
 
-  bool get isAuthenticated => user != null;
+  bool get isAuthenticated => user != null && user!.id.trim().isNotEmpty;
 
   AuthState copyWith({
     User? user,
@@ -88,6 +88,13 @@ class AuthController extends Notifier<AuthState> {
         return false;
       }
 
+      if (user.id.trim().isEmpty) {
+        state = const AuthState(
+          errorMessage: 'Unable to authenticate this account.',
+        );
+        return false;
+      }
+
       _syncAppSession(user);
       state = AuthState(user: user);
       return true;
@@ -125,6 +132,13 @@ class AuthController extends Notifier<AuthState> {
       if (user == null) {
         state = const AuthState(
           errorMessage: 'This email is already registered.',
+        );
+        return false;
+      }
+
+      if (user.id.trim().isEmpty) {
+        state = const AuthState(
+          errorMessage: 'Unable to authenticate this account.',
         );
         return false;
       }

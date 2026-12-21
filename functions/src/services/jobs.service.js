@@ -35,11 +35,12 @@ function calculateDistanceKm(lat1, lon1, lat2, lon2) {
   const latitudeDifference = toRadians(lat2 - lat1);
   const longitudeDifference = toRadians(lon2 - lon1);
 
-  const a =
+  const rawA =
     Math.sin(latitudeDifference / 2) ** 2 +
     Math.cos(toRadians(lat1)) *
       Math.cos(toRadians(lat2)) *
       Math.sin(longitudeDifference / 2) ** 2;
+  const a = Math.min(1, Math.max(0, rawA));
 
   return 2 * earthRadiusKm * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 }
@@ -47,7 +48,8 @@ function calculateDistanceKm(lat1, lon1, lat2, lon2) {
 async function getJobs(filters = {}) {
   let query = firestore
     .collection(JOBS_COLLECTION)
-    .where("status", "==", "open");
+    .where("status", "==", "open")
+    .orderBy("postedAt", "desc");
 
   if (filters.employmentType) {
     query = query.where("employmentType", "==", filters.employmentType);

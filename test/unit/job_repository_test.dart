@@ -2,6 +2,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/jobs/data/datasources/job_local_datasource.dart';
 import 'package:job_hub/features/jobs/data/datasources/job_remote_datasource.dart';
 import 'package:job_hub/features/jobs/data/repositories/job_repository_impl.dart';
+import 'package:job_hub/features/jobs/data/sample_data/sample_jobs.dart';
 import 'package:job_hub/features/jobs/domain/models/job.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -9,9 +10,10 @@ void main() {
   late JobLocalDataSource dataSource;
   late JobRepositoryImpl repository;
 
-  setUp(() {
+  setUp(() async {
     SharedPreferences.setMockInitialValues({});
     dataSource = JobLocalDataSource();
+    await dataSource.saveJobs(sampleJobs);
     repository = JobRepositoryImpl(
       localDataSource: dataSource,
       remoteDataSource: _UnavailableJobRemoteDataSource(),

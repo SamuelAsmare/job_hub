@@ -1,6 +1,7 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
 import 'package:job_hub/features/jobs/data/datasources/job_local_datasource.dart';
 import 'package:job_hub/features/jobs/data/sample_data/sample_jobs.dart';
 
@@ -13,11 +14,19 @@ void main() {
   });
 
   group('JobLocalDataSource', () {
-    test('returns sample jobs when no cache exists', () async {
+    test('returns an empty list when no cache exists', () async {
       final jobs = await dataSource.getJobs();
 
-      expect(jobs.length, 3);
-      expect(jobs.first.id, 'job_001');
+      expect(jobs, isEmpty);
+    });
+
+    test('returns an empty list when cached JSON is malformed', () async {
+      SharedPreferences.setMockInitialValues({
+        'job_hub_jobs_cache': '{"malformed":',
+      });
+      dataSource = JobLocalDataSource();
+
+      expect(await dataSource.getJobs(), isEmpty);
     });
 
     test('saves jobs to persistent cache', () async {
@@ -33,7 +42,8 @@ void main() {
     test('preserves job fields when loading cached jobs', () async {
       await dataSource.saveJobs([sampleJobs.first]);
 
-      final jobs = await dataSource.getJobs();
+      final restoredDataSource = JobLocalDataSource();
+      final jobs = await restoredDataSource.getJobs();
       final job = jobs.first;
 
       expect(job.companyName, sampleJobs.first.companyName);
@@ -96,6 +106,23 @@ void main() {
       await dataSource.clearRecentSearches();
 
       expect(await dataSource.getRecentSearches(), isEmpty);
+    });
+
+    test('recent searches provider restores persisted searches', () async {
+      await dataSource.saveRecentSearch('Flutter');
+      await dataSource.saveRecentSearch('Backend');
+
+      final container = ProviderContainer(
+        overrides: [
+          jobLocalDataSourceProvider.overrideWithValue(dataSource),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      expect(
+        await container.read(recentSearchesProvider.future),
+        ['Backend', 'Flutter'],
+      );
     });
   });
 }

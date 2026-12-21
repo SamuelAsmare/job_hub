@@ -1,4 +1,3 @@
-
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -12,6 +11,7 @@ class FakeJobRemoteDataSource implements JobRemoteDataSource {
   List<Job> jobs = sampleJobs;
   Job? singleJob;
   bool shouldFail = false;
+  bool shouldReturnJobNotFound = false;
 
   @override
   Future<List<Job>> getJobs() async {
@@ -22,6 +22,7 @@ class FakeJobRemoteDataSource implements JobRemoteDataSource {
   @override
   Future<Job?> getJobById(String jobId) async {
     if (shouldFail) throw Exception('API unavailable');
+    if (shouldReturnJobNotFound) return null;
     return singleJob ?? jobs.where((job) => job.id == jobId).firstOrNull;
   }
 
@@ -98,6 +99,12 @@ void main() {
       expect(jobs.first.id, 'job_001');
     });
 
+    test('returns empty results when remote fails without a cache', () async {
+      remoteDataSource.shouldFail = true;
+
+      expect(await repository.getJobs(), isEmpty);
+    });
+
     test('fetches a job by ID from remote data source', () async {
       final job = await repository.getJobById('job_001');
 
@@ -115,14 +122,21 @@ void main() {
       expect(job!.id, 'job_001');
     });
 
-    test('searches jobs and stores the recent search', () async {
+    test('does not use stale cache when the remote job is not found', () async {
+      await localDataSource.saveJobs([sampleJobs.first]);
+      remoteDataSource.shouldReturnJobNotFound = true;
+
+      expect(await repository.getJobById('job_001'), isNull);
+    });
+
+    test('searches jobs without persisting a recent search', () async {
       final jobs = await repository.searchJobs('Flutter');
 
       expect(jobs.length, 1);
       expect(jobs.first.id, 'job_001');
 
       final searches = await localDataSource.getRecentSearches();
-      expect(searches, ['Flutter']);
+      expect(searches, isEmpty);
     });
 
     test('search results do not overwrite the full jobs cache', () async {
@@ -137,6 +151,15 @@ void main() {
       expect(cachedJobs.length, 3);
     });
 
+    test('uses cached jobs when a search request fails', () async {
+      await localDataSource.saveJobs(sampleJobs);
+      remoteDataSource.shouldFail = true;
+
+      final jobs = await repository.searchJobs('Flutter');
+
+      expect(jobs.map((job) => job.id), ['job_001']);
+    });
+
     test('filters jobs by employer ID', () async {
       final jobs = await repository.getJobsByEmployer('emp_001');
 
@@ -144,8 +167,28 @@ void main() {
       expect(jobs.first.id, 'job_001');
     });
 
-    test('uses local data when nearby request fails', () async {
-      await localDataSource.saveJobs(sampleJobs);
+    test('nearby fallback returns only coordinate-based in-radius jobs',
+        () async {
+      final remoteLabeledJob = sampleJobs.first.copyWith(
+        location: 'Remote',
+        latitude: 8.995,
+        longitude: 38.787,
+      );
+      final nearbyJob = sampleJobs.last.copyWith(
+        latitude: 9.000,
+        longitude: 38.790,
+      );
+      final farJob = sampleJobs.last.copyWith(
+        latitude: 15,
+        longitude: 38.787,
+      );
+      final noCoordinatesJob = sampleJobs[1];
+      await localDataSource.saveJobs([
+        farJob,
+        noCoordinatesJob,
+        nearbyJob,
+        remoteLabeledJob,
+      ]);
       remoteDataSource.shouldFail = true;
 
       final jobs = await repository.getNearbyJobs(
@@ -154,9 +197,7 @@ void main() {
         radiusInKm: 10,
       );
 
-      expect(jobs, isNotEmpty);
-      expect(jobs.every((job) => job.latitude != null), isTrue);
-      expect(jobs.every((job) => job.location != 'Remote'), isTrue);
+      expect(jobs, [remoteLabeledJob, nearbyJob]);
     });
 
     test('nearby results do not overwrite the full jobs cache', () async {

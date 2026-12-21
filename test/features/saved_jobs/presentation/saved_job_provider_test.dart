@@ -158,7 +158,6 @@ void main() {
         overrides: [
           savedJobRepositoryProvider
               .overrideWithValue(ErrorThrowingSavedJobRepository()),
-          app_providers.currentUserIdProvider.overrideWithValue(null),
         ],
       );
       addTearDown(testContainer.dispose);

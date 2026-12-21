@@ -88,11 +88,21 @@ function createCollectionMock(jobs) {
         return this;
       },
 
+      orderBy(field, direction) {
+        assert.equal(field, "postedAt");
+        assert.equal(direction, "desc");
+        this.order = { field, direction };
+        return this;
+      },
+
       async get() {
         const filters = this.filters || [];
 
         const matchingJobs = jobs.filter((job) =>
           filters.every(({ field, value }) => job[field] === value),
+        );
+        matchingJobs.sort((first, second) =>
+          second[this.order.field].localeCompare(first[this.order.field]),
         );
 
         return {
@@ -140,7 +150,10 @@ describe("Jobs API", () => {
     assert.equal(response.status, 200);
     assert.equal(response.body.success, true);
     assert.equal(response.body.data.length, 3);
-    assert.ok(response.body.data.every((job) => job.id !== "job-4"));
+    assert.deepEqual(
+      response.body.data.map((job) => job.id),
+      ["job-1", "job-2", "job-3"],
+    );
   });
 
   it("filters jobs by search term case-insensitively", async (t) => {
@@ -174,6 +187,20 @@ describe("Jobs API", () => {
     assert.equal(response.status, 200);
     assert.equal(response.body.data.length, 1);
     assert.deepEqual(response.body.data.map((job) => job.id).sort(), ["job-3"]);
+  });
+
+  it("combines filtering and newest-first ordering", async (t) => {
+    mockFirestore(t);
+
+    const response = await request(app).get(
+      "/jobs?employmentType=Full-time&location=addis&q=developer",
+    );
+
+    assert.equal(response.status, 200);
+    assert.deepEqual(
+      response.body.data.map((job) => job.id),
+      ["job-1", "job-2"],
+    );
   });
 
   it("filters nearby jobs using geographic coordinates and radius", async (t) => {
@@ -235,6 +262,8 @@ describe("Jobs API", () => {
       "/jobs?limit=101",
       "/jobs?lat=9.03",
       "/jobs?radiusKm=5",
+      "/jobs?q=backend&q=flutter",
+      "/jobs?location=addis&location=adama",
     ];
 
     for (const query of invalidQueries) {

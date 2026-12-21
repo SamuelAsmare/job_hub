@@ -58,6 +58,10 @@ void main() {
       expect(user1Notifications.map((notification) => notification.id),
           ['n2', 'n1', 'n3']);
       expect(
+        user1Notifications.first.createdAt,
+        DateTime(2026, 11, 21, 10),
+      );
+      expect(
         user1Notifications.every(
           (notification) => notification.userId == 'user_001',
         ),

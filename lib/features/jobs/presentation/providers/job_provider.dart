@@ -1,4 +1,3 @@
-
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
@@ -56,6 +55,47 @@ final jobsProvider = FutureProvider<List<Job>>((ref) {
   return repository.getJobs();
 });
 
+// Manages persisted recent search terms for the job search screen.
+class RecentSearchesNotifier extends AsyncNotifier<List<String>> {
+  @override
+  Future<List<String>> build() async {
+    final localDataSource = ref.watch(jobLocalDataSourceProvider);
+    try {
+      return await localDataSource.getRecentSearches();
+    } catch (_) {
+      return const [];
+    }
+  }
+
+  Future<void> saveSearch(String query) async {
+    final normalizedQuery = query.trim();
+    if (normalizedQuery.isEmpty) return;
+
+    final localDataSource = ref.read(jobLocalDataSourceProvider);
+    try {
+      await localDataSource.saveRecentSearch(normalizedQuery);
+      state = AsyncData(await localDataSource.getRecentSearches());
+    } catch (_) {
+      // Persistence must not prevent or crash job search.
+    }
+  }
+
+  Future<void> clear() async {
+    final localDataSource = ref.read(jobLocalDataSourceProvider);
+    try {
+      await localDataSource.clearRecentSearches();
+      state = const AsyncData([]);
+    } catch (_) {
+      // Keep the current UI state when clearing cannot be persisted.
+    }
+  }
+}
+
+final recentSearchesProvider =
+    AsyncNotifierProvider<RecentSearchesNotifier, List<String>>(
+  RecentSearchesNotifier.new,
+);
+
 // Provides a single job by its ID.
 final jobByIdProvider = FutureProvider.family<Job?, String>((ref, jobId) {
   final repository = ref.watch(jobRepositoryProvider);
@@ -79,8 +119,7 @@ class JobSearchQueryNotifier extends Notifier<String> {
   void clear() => state = '';
 }
 
-final jobSearchQueryProvider =
-    NotifierProvider<JobSearchQueryNotifier, String>(
+final jobSearchQueryProvider = NotifierProvider<JobSearchQueryNotifier, String>(
   JobSearchQueryNotifier.new,
 );
 

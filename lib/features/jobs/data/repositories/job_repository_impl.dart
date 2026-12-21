@@ -1,4 +1,3 @@
-
 import '../../domain/models/job.dart';
 import '../../domain/repositories/job_repository.dart';
 import '../../domain/utils/distance_calculator.dart';
@@ -29,10 +28,7 @@ class JobRepositoryImpl implements JobRepository {
   @override
   Future<Job?> getJobById(String jobId) async {
     try {
-      final job = await _remoteDataSource.getJobById(jobId);
-
-      if (job != null) return job;
-      return await _localDataSource.getJobById(jobId);
+      return await _remoteDataSource.getJobById(jobId);
     } catch (_) {
       return await _localDataSource.getJobById(jobId);
     }
@@ -40,8 +36,6 @@ class JobRepositoryImpl implements JobRepository {
 
   @override
   Future<List<Job>> searchJobs(String query) async {
-    await _localDataSource.saveRecentSearch(query);
-
     try {
       final jobs = await _remoteDataSource.searchJobs(query);
       return jobs;
@@ -73,10 +67,6 @@ class JobRepositoryImpl implements JobRepository {
       final jobs = await _localDataSource.getJobs();
 
       final nearbyJobs = jobs.where((job) {
-        if (job.location.toLowerCase().contains('remote')) {
-          return false;
-        }
-
         if (job.latitude == null || job.longitude == null) {
           return false;
         }

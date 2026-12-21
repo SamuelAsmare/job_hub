@@ -17,10 +17,22 @@ function parseNumber(value, field, { min = -Infinity, max = Infinity } = {}) {
   return parsed;
 }
 
+function parseOptionalString(value, field) {
+  if (value === undefined) return undefined;
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'INVALID_QUERY', `${field} must be a string.`);
+  }
+  return value.trim() || undefined;
+}
+
 function validateJobsQuery(req, res, next) {
   try {
-    const { q, location, employmentType } = req.query;
-
+    const q = parseOptionalString(req.query.q, 'q');
+    const location = parseOptionalString(req.query.location, 'location');
+    const employmentType = parseOptionalString(
+      req.query.employmentType,
+      'employmentType',
+    );
     const lat = parseNumber(req.query.lat, 'lat', {
       min: -90,
       max: 90,
@@ -63,10 +75,9 @@ function validateJobsQuery(req, res, next) {
     }
 
     req.jobsQuery = {
-      q: typeof q === 'string' ? q.trim() : undefined,
-      location: typeof location === 'string' ? location.trim() : undefined,
-      employmentType:
-        typeof employmentType === 'string' ? employmentType.trim() : undefined,
+      q,
+      location,
+      employmentType,
       lat,
       lng,
       radiusKm,

@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/constants/app_constants.dart';
 import '../../../../core/providers/app_providers.dart' as core_providers;
 import '../../../../core/router/route_names.dart';
 import '../../../saved_jobs/domain/models/saved_job.dart';
@@ -40,8 +39,11 @@ class JobDetailsScreen extends ConsumerWidget {
               if (isSaved) {
                 await notifier.removeSavedJob(jobId);
               } else {
-                final userId = ref.read(core_providers.currentUserIdProvider) ??
-                    AppConstants.defaultSampleUserId;
+                final userId = ref.read(core_providers.currentUserIdProvider);
+                if (userId == null || userId.trim().isEmpty) {
+                  if (context.mounted) context.push(RouteNames.auth);
+                  return;
+                }
                 await notifier.saveJob(
                   SavedJob(
                     id: 'saved_${DateTime.now().millisecondsSinceEpoch}',
