@@ -16,6 +16,16 @@ class VacancyDetailsScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final employerId = ref.watch(employerIdProvider);
+    if (employerId == null || employerId.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Vacancy Details')),
+        body: const Center(
+          child: Text('Please sign in as an employer to view vacancy details.'),
+        ),
+      );
+    }
+
+    final profileAsync = ref.watch(employerProfileProvider(employerId));
     final vacancy = ref.watch(
       employerVacancyProvider((
         employerId: employerId,
@@ -28,12 +38,36 @@ class VacancyDetailsScreen extends ConsumerWidget {
       body: vacancy.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(
-          child: Text('Could not load vacancy: $error'),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Could not load vacancy: $error',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () => ref.invalidate(
+                    employerVacancyProvider((
+                      employerId: employerId,
+                      vacancyId: vacancyId,
+                    )),
+                  ),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
         ),
         data: (job) {
           if (job == null) {
             return const Center(child: Text('Vacancy not found.'));
           }
+          final companyName =
+              profileAsync.asData?.value?.companyName ?? job.companyName;
 
           return ListView(
             padding: const EdgeInsets.all(16),
@@ -43,7 +77,7 @@ class VacancyDetailsScreen extends ConsumerWidget {
                 style: Theme.of(context).textTheme.headlineSmall,
               ),
               const SizedBox(height: 8),
-              Text(job.companyName),
+              Text(companyName),
               const SizedBox(height: 16),
               _DetailRow(Icons.location_on_outlined, job.location),
               _DetailRow(Icons.work_outline, job.employmentType),

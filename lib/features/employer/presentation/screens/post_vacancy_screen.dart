@@ -60,10 +60,17 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
 
+    final employerId = ref.read(employerIdProvider);
+    if (employerId == null || employerId.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please sign in as an employer first.')),
+      );
+      return;
+    }
+
     setState(() => _isSaving = true);
 
     try {
-      final employerId = ref.read(employerIdProvider);
       final repository = ref.read(employerRepositoryProvider);
 
       final existing = _isEditing
@@ -141,6 +148,24 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
   @override
   Widget build(BuildContext context) {
     final employerId = ref.watch(employerIdProvider);
+    if (employerId == null || employerId.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(
+          title: Text(_isEditing ? 'Edit Vacancy' : 'Post Vacancy'),
+        ),
+        body: const Center(
+          child: Text('Please sign in as an employer to post a vacancy.'),
+        ),
+      );
+    }
+
+    if (!_isEditing && !_initialized) {
+      final profileAsync = ref.watch(employerProfileProvider(employerId));
+      final profile = profileAsync.asData?.value;
+      if (profile != null && _companyController.text.isEmpty) {
+        _companyController.text = profile.companyName;
+      }
+    }
 
     final vacancyAsync = _isEditing
         ? ref.watch(
@@ -153,17 +178,43 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
 
     if (_isEditing && !_initialized) {
       return vacancyAsync!.when(
-        loading: () => const Scaffold(
-          body: Center(child: CircularProgressIndicator()),
+        loading: () => Scaffold(
+          appBar: AppBar(title: const Text('Edit Vacancy')),
+          body: const Center(child: CircularProgressIndicator()),
         ),
         error: (error, stack) => Scaffold(
           appBar: AppBar(title: const Text('Edit Vacancy')),
-          body: Center(child: Text('Could not load vacancy: $error')),
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    'Could not load vacancy: $error',
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 12),
+                  FilledButton.icon(
+                    onPressed: () => ref.invalidate(
+                      employerVacancyProvider((
+                        employerId: employerId,
+                        vacancyId: widget.vacancyId!,
+                      )),
+                    ),
+                    icon: const Icon(Icons.refresh),
+                    label: const Text('Retry'),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
         data: (job) {
           if (job == null) {
-            return const Scaffold(
-              body: Center(child: Text('Vacancy not found.')),
+            return Scaffold(
+              appBar: AppBar(title: const Text('Edit Vacancy')),
+              body: const Center(child: Text('Vacancy not found.')),
             );
           }
           _populateForm(job);

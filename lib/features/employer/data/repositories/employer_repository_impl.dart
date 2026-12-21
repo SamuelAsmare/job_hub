@@ -1,25 +1,39 @@
+import '../../../../core/network/api_client.dart';
+import '../../../../core/network/api_error.dart';
+import '../../../jobs/domain/models/job.dart';
 import '../../domain/models/employer_profile.dart';
 import '../../domain/repositories/employer_repository.dart';
-import '../../../jobs/domain/models/job.dart';
-import '../datasources/employer_local_datasource.dart';
+import '../mappers/employer_mappers.dart';
 
 class EmployerRepositoryImpl implements EmployerRepository {
-  EmployerRepositoryImpl(this._dataSource);
+  EmployerRepositoryImpl(this._apiClient);
 
-  final EmployerLocalDataSource _dataSource;
+  final ApiClient _apiClient;
 
   // --------------------------------------------------
   // Employer Profile
   // --------------------------------------------------
 
   @override
-  Future<EmployerProfile?> getEmployerProfile(String employerId) {
-    return _dataSource.getEmployerProfile(employerId);
+  Future<EmployerProfile?> getEmployerProfile(String employerId) async {
+    try {
+      final data = await _apiClient.get('/employer/profile');
+      if (data is! Map<String, dynamic>) return null;
+      return EmployerMappers.employerProfileFromJson(data);
+    } on ApiException catch (e) {
+      if (e.type == ApiErrorType.notFound) {
+        return null;
+      }
+      rethrow;
+    }
   }
 
   @override
-  Future<void> saveEmployerProfile(EmployerProfile profile) {
-    return _dataSource.saveEmployerProfile(profile);
+  Future<void> saveEmployerProfile(EmployerProfile profile) async {
+    await _apiClient.put(
+      '/employer/profile',
+      body: EmployerMappers.employerProfileToJson(profile),
+    );
   }
 
   // --------------------------------------------------
@@ -27,57 +41,54 @@ class EmployerRepositoryImpl implements EmployerRepository {
   // --------------------------------------------------
 
   @override
-  Future<List<Job>> getVacancies(String employerId) {
-    return _dataSource.getVacancies(employerId);
+  Future<List<Job>> getVacancies(String employerId) async {
+    final data = await _apiClient.get('/employer/vacancies');
+    if (data is! List) return const [];
+    return data
+        .whereType<Map<String, dynamic>>()
+        .map(EmployerMappers.jobFromJson)
+        .toList();
   }
 
   @override
   Future<Job?> getVacancyById({
     required String employerId,
     required String vacancyId,
-  }) {
-    return _dataSource.getVacancyById(
-      employerId: employerId,
-      vacancyId: vacancyId,
-    );
+  }) async {
+    try {
+      final data = await _apiClient.get('/employer/vacancies/$vacancyId');
+      if (data is! Map<String, dynamic>) return null;
+      return EmployerMappers.jobFromJson(data);
+    } on ApiException catch (e) {
+      if (e.type == ApiErrorType.notFound) {
+        return null;
+      }
+      rethrow;
+    }
   }
 
   @override
   Future<Job> createVacancy(Job vacancy) async {
-    final newVacancy = Job(
-      id: 'vacancy_${DateTime.now().microsecondsSinceEpoch}',
-      title: vacancy.title,
-      companyName: vacancy.companyName,
-      companyLogo: vacancy.companyLogo,
-      location: vacancy.location,
-      description: vacancy.description,
-      requirements: vacancy.requirements,
-      employmentType: vacancy.employmentType,
-      salary: vacancy.salary,
-      postedAt: vacancy.postedAt,
-      deadline: vacancy.deadline,
-      employerId: vacancy.employerId,
-      latitude: vacancy.latitude,
-      longitude: vacancy.longitude,
+    final data = await _apiClient.post(
+      '/employer/vacancies',
+      body: EmployerMappers.jobToCreateJson(vacancy),
     );
-
-    await _dataSource.addVacancy(newVacancy);
-    return newVacancy;
+    return EmployerMappers.jobFromJson(data as Map<String, dynamic>);
   }
 
   @override
-  Future<void> updateVacancy(Job vacancy) {
-    return _dataSource.updateVacancy(vacancy);
+  Future<void> updateVacancy(Job vacancy, {String? status}) async {
+    await _apiClient.put(
+      '/employer/vacancies/${vacancy.id}',
+      body: EmployerMappers.jobToUpdateJson(vacancy, status: status),
+    );
   }
 
   @override
   Future<void> deleteVacancy({
     required String employerId,
     required String vacancyId,
-  }) {
-    return _dataSource.deleteVacancy(
-      employerId: employerId,
-      vacancyId: vacancyId,
-    );
+  }) async {
+    await _apiClient.delete('/employer/vacancies/$vacancyId');
   }
 }

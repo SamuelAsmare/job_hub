@@ -1,20 +1,15 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../jobs/domain/models/job.dart';
-import '../../data/datasources/employer_local_datasource.dart';
 import '../../data/repositories/employer_repository_impl.dart';
 import '../../domain/models/employer_profile.dart';
 import '../../domain/repositories/employer_repository.dart';
 
-final employerLocalDataSourceProvider =
-    Provider<EmployerLocalDataSource>((ref) {
-  return EmployerLocalDataSource();
-});
-
 final employerRepositoryProvider = Provider<EmployerRepository>((ref) {
   return EmployerRepositoryImpl(
-    ref.watch(employerLocalDataSourceProvider),
+    ref.watch(apiClientProvider),
   );
 });
 
@@ -38,6 +33,7 @@ final employerVacancyProvider =
   },
 );
 
-final employerIdProvider = Provider<String>((ref) {
-  return ref.watch(currentUserIdProvider) ?? 'user_002';
+/// Uses the authenticated [currentUserIdProvider] with no sample `'user_002'` fallback.
+final employerIdProvider = Provider<String?>((ref) {
+  return ref.watch(currentUserIdProvider);
 });
