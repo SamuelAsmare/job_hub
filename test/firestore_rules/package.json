@@ -1,0 +1,15 @@
+{
+  "name": "job-hub-firestore-rules-tests",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Firestore security rules unit tests for JobHub",
+  "scripts": {
+    "test": "firebase emulators:exec --only firestore --project job-hub-rules-test \"node --test firestore.rules.test.mjs\"",
+    "test:direct": "node --test firestore.rules.test.mjs"
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.14.1",
+    "firebase-tools": "^13.29.1"
+  }
+}
