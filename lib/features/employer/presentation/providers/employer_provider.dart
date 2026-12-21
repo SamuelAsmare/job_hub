@@ -1,6 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/api_client.dart';
+import '../../../../core/providers/api_client_provider.dart';
 import '../../../../core/providers/app_providers.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../data/repositories/employer_repository_impl.dart';

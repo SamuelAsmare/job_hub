@@ -1,5 +1,5 @@
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/network/api_client.dart';
-import '../../../../core/network/api_error.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../domain/models/employer_profile.dart';
 import '../../domain/repositories/employer_repository.dart';
@@ -17,7 +17,8 @@ class EmployerRepositoryImpl implements EmployerRepository {
   @override
   Future<EmployerProfile?> getEmployerProfile(String employerId) async {
     try {
-      final data = await _apiClient.get('/employer/profile');
+      final response = await _apiClient.get<dynamic>('/employer/profile');
+      final data = response.data;
       if (data is! Map<String, dynamic>) return null;
       return EmployerMappers.employerProfileFromJson(data);
     } on ApiException catch (e) {
@@ -30,7 +31,7 @@ class EmployerRepositoryImpl implements EmployerRepository {
 
   @override
   Future<void> saveEmployerProfile(EmployerProfile profile) async {
-    await _apiClient.put(
+    await _apiClient.put<dynamic>(
       '/employer/profile',
       body: EmployerMappers.employerProfileToJson(profile),
     );
@@ -42,7 +43,8 @@ class EmployerRepositoryImpl implements EmployerRepository {
 
   @override
   Future<List<Job>> getVacancies(String employerId) async {
-    final data = await _apiClient.get('/employer/vacancies');
+    final response = await _apiClient.get<dynamic>('/employer/vacancies');
+    final data = response.data;
     if (data is! List) return const [];
     return data
         .whereType<Map<String, dynamic>>()
@@ -56,7 +58,9 @@ class EmployerRepositoryImpl implements EmployerRepository {
     required String vacancyId,
   }) async {
     try {
-      final data = await _apiClient.get('/employer/vacancies/$vacancyId');
+      final response =
+          await _apiClient.get<dynamic>('/employer/vacancies/$vacancyId');
+      final data = response.data;
       if (data is! Map<String, dynamic>) return null;
       return EmployerMappers.jobFromJson(data);
     } on ApiException catch (e) {
@@ -69,16 +73,16 @@ class EmployerRepositoryImpl implements EmployerRepository {
 
   @override
   Future<Job> createVacancy(Job vacancy) async {
-    final data = await _apiClient.post(
+    final response = await _apiClient.post<dynamic>(
       '/employer/vacancies',
       body: EmployerMappers.jobToCreateJson(vacancy),
     );
-    return EmployerMappers.jobFromJson(data as Map<String, dynamic>);
+    return EmployerMappers.jobFromJson(response.data as Map<String, dynamic>);
   }
 
   @override
   Future<void> updateVacancy(Job vacancy, {String? status}) async {
-    await _apiClient.put(
+    await _apiClient.put<dynamic>(
       '/employer/vacancies/${vacancy.id}',
       body: EmployerMappers.jobToUpdateJson(vacancy, status: status),
     );
@@ -89,6 +93,6 @@ class EmployerRepositoryImpl implements EmployerRepository {
     required String employerId,
     required String vacancyId,
   }) async {
-    await _apiClient.delete('/employer/vacancies/$vacancyId');
+    await _apiClient.delete<dynamic>('/employer/vacancies/$vacancyId');
   }
 }

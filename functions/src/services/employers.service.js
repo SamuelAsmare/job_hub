@@ -1,5 +1,5 @@
-const { admin, db } = require('../config/firebase');
-const { AppError } = require('../middleware/error.middleware');
+const { admin, firestore: defaultFirestore } = require('../config/firebase');
+const { HttpError } = require('../middleware/error.middleware');
 
 function toIsoString(value) {
   if (value === null || value === undefined) return null;
@@ -48,11 +48,11 @@ function serializeJob(doc) {
   };
 }
 
-function createEmployersService({ firestore = db, FieldValue = admin.firestore.FieldValue, Timestamp = admin.firestore.Timestamp } = {}) {
+function createEmployersService({ firestore = defaultFirestore, FieldValue = admin.firestore.FieldValue, Timestamp = admin.firestore.Timestamp } = {}) {
   async function getEmployerProfile(uid) {
     const doc = await firestore.collection('employerProfiles').doc(uid).get();
     if (!doc.exists) {
-      throw new AppError(404, 'NOT_FOUND', 'Employer profile not found.');
+      throw new HttpError(404, 'NOT_FOUND', 'Employer profile not found.');
     }
     return serializeEmployerProfile(doc);
   }
@@ -115,11 +115,11 @@ function createEmployersService({ firestore = db, FieldValue = admin.firestore.F
   async function getVacancyById(uid, jobId) {
     const doc = await firestore.collection('jobs').doc(jobId).get();
     if (!doc.exists) {
-      throw new AppError(404, 'NOT_FOUND', 'Vacancy not found.');
+      throw new HttpError(404, 'NOT_FOUND', 'Vacancy not found.');
     }
     const data = doc.data();
     if (data.employerId !== uid) {
-      throw new AppError(403, 'FORBIDDEN', 'You do not own this vacancy.');
+      throw new HttpError(403, 'FORBIDDEN', 'You do not own this vacancy.');
     }
     return serializeJob(doc);
   }
@@ -130,11 +130,10 @@ function createEmployersService({ firestore = db, FieldValue = admin.firestore.F
 
     const companyName = profileData?.companyName || payload.companyName;
     if (!companyName) {
-      throw new AppError(
+      throw new HttpError(
         422,
         'VALIDATION_ERROR',
         'companyName is required when no employer profile exists.',
-        { companyName: 'companyName is required.' },
       );
     }
 
@@ -176,10 +175,10 @@ function createEmployersService({ firestore = db, FieldValue = admin.firestore.F
     const jobRef = firestore.collection('jobs').doc(jobId);
     const doc = await jobRef.get();
     if (!doc.exists) {
-      throw new AppError(404, 'NOT_FOUND', 'Vacancy not found.');
+      throw new HttpError(404, 'NOT_FOUND', 'Vacancy not found.');
     }
     if (doc.data().employerId !== uid) {
-      throw new AppError(403, 'FORBIDDEN', 'You do not own this vacancy.');
+      throw new HttpError(403, 'FORBIDDEN', 'You do not own this vacancy.');
     }
 
     const updates = { ...payload };
@@ -199,10 +198,10 @@ function createEmployersService({ firestore = db, FieldValue = admin.firestore.F
     const jobRef = firestore.collection('jobs').doc(jobId);
     const doc = await jobRef.get();
     if (!doc.exists) {
-      throw new AppError(404, 'NOT_FOUND', 'Vacancy not found.');
+      throw new HttpError(404, 'NOT_FOUND', 'Vacancy not found.');
     }
     if (doc.data().employerId !== uid) {
-      throw new AppError(403, 'FORBIDDEN', 'You do not own this vacancy.');
+      throw new HttpError(403, 'FORBIDDEN', 'You do not own this vacancy.');
     }
 
     await jobRef.delete();

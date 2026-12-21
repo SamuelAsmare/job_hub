@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/authentication/domain/models/user.dart';
+import 'package:job_hub/features/authentication/domain/repositories/auth_repository.dart';
+import 'package:job_hub/features/authentication/presentation/providers/auth_provider.dart';
 import 'package:job_hub/features/authentication/presentation/screens/auth_screen.dart';
 
 void useLargeViewport(WidgetTester tester) {
@@ -20,6 +22,39 @@ Future<void> submitForm(WidgetTester tester) async {
   await tester.ensureVisible(submitButton);
   await tester.tap(submitButton);
   await tester.pumpAndSettle();
+}
+
+class FakeAuthRepository implements AuthRepository {
+  @override
+  Future<User?> login(String email, String password) async {
+    return const User(
+      id: 'test-uid',
+      fullName: 'Abebe Kebede',
+      email: 'abebe@example.com',
+      role: UserRole.jobSeeker,
+    );
+  }
+
+  @override
+  Future<User?> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required UserRole role,
+  }) async {
+    return User(
+      id: 'test-uid',
+      fullName: fullName,
+      email: email,
+      role: role,
+    );
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<User?> getCurrentUser() async => null;
 }
 
 void main() {
@@ -269,6 +304,9 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          ],
           child: MaterialApp(
             home: AuthScreen(
               isRegistration: false,
@@ -304,6 +342,9 @@ void main() {
 
       await tester.pumpWidget(
         ProviderScope(
+          overrides: [
+            authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          ],
           child: MaterialApp(
             home: AuthScreen(
               isRegistration: true,

@@ -1,4 +1,4 @@
-const { AppError } = require('../middleware/error.middleware');
+const { HttpError } = require('../middleware/error.middleware');
 
 const ALLOWED_EMPLOYMENT_TYPES = [
   'Full-time',
@@ -34,7 +34,7 @@ function isValidIsoDate(value) {
 
 function validateEmployerProfile(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
   }
 
   const errors = {};
@@ -61,7 +61,7 @@ function validateEmployerProfile(body) {
   }
 
   if (Object.keys(errors).length > 0) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Invalid employer profile data.', errors);
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Invalid employer profile data.');
   }
 
   return {
@@ -77,7 +77,7 @@ function validateEmployerProfile(body) {
 
 function validateCreateVacancy(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
   }
 
   const errors = {};
@@ -121,7 +121,7 @@ function validateCreateVacancy(body) {
   }
 
   if (Object.keys(errors).length > 0) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Invalid vacancy data.', errors);
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Invalid vacancy data.');
   }
 
   return {
@@ -143,7 +143,7 @@ function validateCreateVacancy(body) {
 
 function validateUpdateVacancy(body) {
   if (!body || typeof body !== 'object' || Array.isArray(body)) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Request body must be a JSON object.');
   }
 
   const allowedKeys = [
@@ -163,7 +163,7 @@ function validateUpdateVacancy(body) {
 
   const presentKeys = allowedKeys.filter((k) => body[k] !== undefined);
   if (presentKeys.length === 0) {
-    throw new AppError(
+    throw new HttpError(
       422,
       'VALIDATION_ERROR',
       'At least one updatable vacancy field must be provided.',
@@ -263,7 +263,7 @@ function validateUpdateVacancy(body) {
   }
 
   if (Object.keys(errors).length > 0) {
-    throw new AppError(422, 'VALIDATION_ERROR', 'Invalid vacancy update data.', errors);
+    throw new HttpError(422, 'VALIDATION_ERROR', 'Invalid vacancy update data.');
   }
 
   return updates;

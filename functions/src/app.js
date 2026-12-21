@@ -1,30 +1,41 @@
-const express = require('express');
-const cors = require('cors');
-const { sendSuccess, errorHandler } = require('./middleware/error.middleware');
-const employersRoutes = require('./routes/employers.routes');
+const express = require("express");
+const cors = require("cors");
+const { sendSuccess } = require("./utils/response");
+const { errorMiddleware, HttpError } = require("./middleware/error.middleware");
+const { authMiddleware } = require("./middleware/auth.middleware");
+const { firestore } = require("./config/firebase");
+const { createAuthService } = require("./services/auth.service");
+const { createProfileService } = require("./services/profile.service");
+const { createAuthRouter } = require("./routes/auth.routes");
+const { createProfileRouter } = require("./routes/profile.routes");
+const employersRoutes = require("./routes/employers.routes");
 
-function createApp({ employerRouter = employersRoutes } = {}) {
-  const app = express();
+const app = express();
 
-  app.use(cors({ origin: true }));
-  app.use(express.json());
+app.use(cors());
+app.use(express.json());
 
-  app.get('/health', (_req, res) => {
-    return sendSuccess(res, 200, { status: 'ok' });
-  });
+app.get("/health", (req, res) => {
+  return sendSuccess(res, { status: "ok" });
+});
 
-  // Feature routers (PR 2 mount points)
-  // app.use('/auth', authRoutes);
-  // app.use('/profile', profileRoutes);
-  // app.use('/jobs', jobsRoutes);
-  app.use('/employer', employerRouter);
-  // app.use('/applications', applicationsRoutes);
+const authService = createAuthService({ firestore });
+const profileService = createProfileService({ firestore });
 
-  app.use(errorHandler);
-  return app;
+app.use("/auth", createAuthRouter({ authMiddleware, authService }));
+app.use("/profile", createProfileRouter({ authMiddleware, profileService }));
+app.use("/employer", employersRoutes);
+
+for (const path of ["/jobs", "/applications"]) {
+  app.use(path, express.Router());
 }
 
-const app = createApp();
+app.use((req, res, next) => {
+  next(
+    new HttpError(404, "NOT_FOUND", "The requested resource was not found."),
+  );
+});
+
+app.use(errorMiddleware);
 
 module.exports = app;
-module.exports.createApp = createApp;

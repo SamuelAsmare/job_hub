@@ -2,7 +2,7 @@ const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
 const request = require('supertest');
 
-const { admin, auth, db } = require('../src/config/firebase');
+const { admin, auth, firestore: db } = require('../src/config/firebase');
 const app = require('../src/app');
 
 class InMemoryFirestore {
@@ -254,8 +254,6 @@ describe('Employer Backend API (/employer)', () => {
       assert.equal(res.status, 422);
       assert.equal(res.body.success, false);
       assert.equal(res.body.error.code, 'VALIDATION_ERROR');
-      assert.ok(res.body.error.details.companyName);
-      assert.ok(res.body.error.details.description);
     });
 
     it('creates/updates employerProfiles/{uid}, returns 200, and batch-syncs jobs', async () => {

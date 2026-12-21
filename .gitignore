@@ -1,6 +1,16 @@
 # Environment variables and secrets
 .env
 .env.*
+!.env.example
+!functions/.env.example
+*serviceAccount*.json
+firebase-adminsdk-*.json
+
+# Node.js and Firebase Emulator artifacts
+node_modules/
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
 
 # Node.js
 node_modules/

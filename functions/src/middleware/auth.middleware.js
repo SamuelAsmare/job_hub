@@ -1,63 +1,80 @@
-const { auth, db } = require('../config/firebase');
-const { AppError } = require('./error.middleware');
+const { auth, firestore } = require('../config/firebase');
+const { sendError } = require('../utils/response');
 
-async function authenticate(req, res, next) {
-  try {
-    const authHeader = req.headers.authorization || '';
-    if (!authHeader.startsWith('Bearer ')) {
-      return next(
-        new AppError(401, 'UNAUTHORIZED', 'Missing or invalid Authorization header.'),
-      );
-    }
+function unauthorized(res) {
+  return sendError(res, 401, 'UNAUTHORIZED', 'Authentication is required.');
+}
 
-    const token = authHeader.slice('Bearer '.length).trim();
-    if (!token) {
-      return next(new AppError(401, 'UNAUTHORIZED', 'Missing Bearer token.'));
-    }
-
-    let decoded;
-    try {
-      decoded = await auth.verifyIdToken(token);
-    } catch (_err) {
-      return next(
-        new AppError(401, 'UNAUTHORIZED', 'Invalid or expired Firebase ID token.'),
-      );
-    }
-
-    const userDoc = await db.collection('users').doc(decoded.uid).get();
-    const role = userDoc.exists ? (userDoc.data().role ?? null) : null;
-
-    req.user = {
-      uid: decoded.uid,
-      email: decoded.email || null,
-      role,
-    };
-
-    return next();
-  } catch (err) {
-    return next(err);
+function createAuthMiddleware({ tokenVerifier, userStore }) {
+  if (!tokenVerifier || typeof tokenVerifier.verifyIdToken !== 'function') {
+    throw new TypeError('tokenVerifier.verifyIdToken must be a function.');
   }
+  if (!userStore || typeof userStore.collection !== 'function') {
+    throw new TypeError('userStore.collection must be a function.');
+  }
+
+  return async function authenticate(req, res, next) {
+    const authorization = req.get('authorization');
+    const match =
+      typeof authorization === 'string' &&
+      authorization.match(/^Bearer\s+([^\s]+)$/i);
+
+    if (!match) {
+      return unauthorized(res);
+    }
+
+    let decodedToken;
+    try {
+      decodedToken = await tokenVerifier.verifyIdToken(match[1]);
+    } catch {
+      return unauthorized(res);
+    }
+
+    if (!decodedToken || typeof decodedToken.uid !== 'string' || !decodedToken.uid) {
+      return unauthorized(res);
+    }
+
+    try {
+      const userSnapshot = await userStore
+        .collection('users')
+        .doc(decodedToken.uid)
+        .get();
+      const userData = userSnapshot.exists ? userSnapshot.data() : null;
+
+      req.user = {
+        uid: decodedToken.uid,
+        email: decodedToken.email ?? null,
+        role: userData?.role ?? null,
+      };
+      return next();
+    } catch (error) {
+      return next(error);
+    }
+  };
 }
 
 function requireRole(...allowedRoles) {
-  return (req, res, next) => {
-    if (!req.user) {
-      return next(new AppError(401, 'UNAUTHORIZED', 'Authentication required.'));
-    }
-    if (!req.user.role || !allowedRoles.includes(req.user.role)) {
-      return next(
-        new AppError(
-          403,
-          'FORBIDDEN',
-          `Access denied. Required role: ${allowedRoles.join(' or ')}.`,
-        ),
+  return function checkRole(req, res, next) {
+    if (!req.user || req.user.role == null || !allowedRoles.includes(req.user.role)) {
+      return sendError(
+        res,
+        403,
+        'FORBIDDEN',
+        'You do not have permission to access this resource.',
       );
     }
+
     return next();
   };
 }
 
+const authMiddleware = createAuthMiddleware({
+  tokenVerifier: auth,
+  userStore: firestore,
+});
+
 module.exports = {
-  authenticate,
+  authMiddleware,
+  createAuthMiddleware,
   requireRole,
 };

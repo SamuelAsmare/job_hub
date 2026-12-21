@@ -4,11 +4,54 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/core/providers/app_providers.dart';
 import 'package:job_hub/core/router/app_router.dart';
 import 'package:job_hub/core/router/route_names.dart';
+import 'package:job_hub/features/authentication/domain/models/user.dart'
+    as auth;
+import 'package:job_hub/features/authentication/domain/repositories/auth_repository.dart'
+    as auth;
+import 'package:job_hub/features/authentication/presentation/providers/auth_provider.dart';
+import 'package:job_hub/features/profile/presentation/providers/profile_provider.dart';
+
+class FakeAuthRepository implements auth.AuthRepository {
+  @override
+  Future<auth.User?> login(String email, String password) async {
+    return const auth.User(
+      id: 'test-user-001',
+      fullName: 'Abebe Kebede',
+      email: 'abebe@example.com',
+      role: auth.UserRole.jobSeeker,
+    );
+  }
+
+  @override
+  Future<auth.User?> register({
+    required String fullName,
+    required String email,
+    required String password,
+    required auth.UserRole role,
+  }) async {
+    return auth.User(
+      id: 'test-user-001',
+      fullName: fullName,
+      email: email,
+      role: role,
+    );
+  }
+
+  @override
+  Future<void> logout() async {}
+
+  @override
+  Future<auth.User?> getCurrentUser() async => null;
+}
 
 void main() {
   group('AppProviders', () {
     test('appSessionProvider manages signIn, switchRole, and signOut', () {
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+        ],
+      );
       addTearDown(container.dispose);
 
       expect(
@@ -92,6 +135,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Find Your Next Opportunity'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.welcome,
+      );
+    });
+
+    testWidgets('allows unauthenticated users to access welcome and auth',
+        (tester) async {
+      for (final location in [RouteNames.welcome, RouteNames.auth]) {
+        final router = createAppRouter(
+          readSession: () => const AppSessionState(),
+          initialLocation: location,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(router.routeInformationProvider.value.uri.path, location);
+        router.dispose();
+      }
     });
 
     testWidgets('allows guests to browse job search', (tester) async {
@@ -108,6 +175,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Search Jobs'), findsOneWidget);
+    });
+
+    testWidgets('allows authenticated job seekers on protected routes',
+        (tester) async {
+      final router = createAppRouter(
+        readSession: () => const AppSessionState.sampleJobSeeker(),
+        initialLocation: RouteNames.jobSeekerHome,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.jobSeekerHome,
+      );
+      router.dispose();
+    });
+
+    testWidgets('allows authenticated employers on employer routes',
+        (tester) async {
+      final router = createAppRouter(
+        readSession: () => const AppSessionState(
+          userId: 'emp_001',
+          role: UserRole.employer,
+          isAuthenticated: true,
+        ),
+        initialLocation: RouteNames.employerDashboard,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.employerDashboard,
+      );
+      router.dispose();
     });
 
     testWidgets('allows guests to view job details', (tester) async {
@@ -143,6 +256,10 @@ void main() {
 
       expect(find.text('Welcome Back'), findsOneWidget);
       expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.auth,
+      );
+      expect(
         router.routeInformationProvider.value.uri.queryParameters['redirect'],
         RouteNames.applyJobPath('job_001'),
       );
@@ -171,7 +288,12 @@ void main() {
 
     testWidgets('sign in after guest apply returns to the application form',
         (tester) async {
-      final container = ProviderContainer();
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
+          profileProvider.overrideWith((ref) async => null),
+        ],
+      );
       addTearDown(container.dispose);
       final router = container.read(appRouterProvider);
 
@@ -235,6 +357,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Find your next opportunity'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.jobSeekerHome,
+      );
     });
 
     testWidgets('redirects employer away from job-seeker-only routes', (
@@ -257,6 +383,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Employer Dashboard'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.employerDashboard,
+      );
     });
   });
 }

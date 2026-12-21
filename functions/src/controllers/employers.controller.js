@@ -1,4 +1,4 @@
-const { sendSuccess } = require('../middleware/error.middleware');
+const { sendSuccess } = require('../utils/response');
 const employersService = require('../services/employers.service');
 const {
   validateEmployerProfile,
@@ -11,7 +11,7 @@ function createEmployersController(service = employersService) {
     async getProfile(req, res, next) {
       try {
         const profile = await service.getEmployerProfile(req.user.uid);
-        return sendSuccess(res, 200, profile);
+        return sendSuccess(res, profile, 200);
       } catch (err) {
         return next(err);
       }
@@ -21,7 +21,7 @@ function createEmployersController(service = employersService) {
       try {
         const payload = validateEmployerProfile(req.body);
         const profile = await service.upsertEmployerProfile(req.user.uid, payload);
-        return sendSuccess(res, 200, profile);
+        return sendSuccess(res, profile, 200);
       } catch (err) {
         return next(err);
       }
@@ -30,7 +30,7 @@ function createEmployersController(service = employersService) {
     async getVacancies(req, res, next) {
       try {
         const vacancies = await service.getVacancies(req.user.uid);
-        return sendSuccess(res, 200, vacancies);
+        return sendSuccess(res, vacancies, 200);
       } catch (err) {
         return next(err);
       }
@@ -42,7 +42,7 @@ function createEmployersController(service = employersService) {
           req.user.uid,
           req.params.jobId,
         );
-        return sendSuccess(res, 200, vacancy);
+        return sendSuccess(res, vacancy, 200);
       } catch (err) {
         return next(err);
       }
@@ -52,7 +52,7 @@ function createEmployersController(service = employersService) {
       try {
         const payload = validateCreateVacancy(req.body);
         const vacancy = await service.createVacancy(req.user.uid, payload);
-        return sendSuccess(res, 201, vacancy);
+        return sendSuccess(res, vacancy, 201);
       } catch (err) {
         return next(err);
       }
@@ -66,7 +66,7 @@ function createEmployersController(service = employersService) {
           req.params.jobId,
           payload,
         );
-        return sendSuccess(res, 200, vacancy);
+        return sendSuccess(res, vacancy, 200);
       } catch (err) {
         return next(err);
       }
@@ -78,7 +78,7 @@ function createEmployersController(service = employersService) {
           req.user.uid,
           req.params.jobId,
         );
-        return sendSuccess(res, 200, result);
+        return sendSuccess(res, result, 200);
       } catch (err) {
         return next(err);
       }

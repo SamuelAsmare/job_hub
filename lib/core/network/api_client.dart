@@ -1,159 +1,422 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../constants/app_constants.dart';
-import 'api_error.dart';
+import '../errors/api_exception.dart';
+import 'api_response.dart';
 
-typedef IdTokenProvider = Future<String?> Function();
+typedef ApiTokenProvider = Future<String?> Function();
+typedef ApiDecoder<T> = T Function(Object? json);
 
-/// Core REST client (PR 3 contract interface) for calling the Express backend.
 class ApiClient {
   ApiClient({
     http.Client? httpClient,
+    ApiTokenProvider? tokenProvider,
     String? baseUrl,
-    IdTokenProvider? tokenProvider,
+    Duration? timeout,
   })  : _httpClient = httpClient ?? http.Client(),
-        _baseUrl = _normalizeBaseUrl(
-          baseUrl ??
-              const String.fromEnvironment(
-                'API_BASE_URL',
-                defaultValue: 'http://10.0.2.2:5001/jobhub-smny/us-central1/api',
-              ),
-        ),
-        _tokenProvider = tokenProvider ?? _defaultTokenProvider;
+        _ownsHttpClient = httpClient == null,
+        _tokenProvider = tokenProvider ?? _firebaseIdToken,
+        _baseUri = _parseBaseUri(baseUrl ?? defaultBaseUrl),
+        _timeout = timeout ??
+            const Duration(seconds: AppConstants.networkTimeoutSeconds);
+
+  static const String defaultBaseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'http://10.0.2.2:5001/jobhub-smny/us-central1/api',
+  );
 
   final http.Client _httpClient;
-  final String _baseUrl;
-  final IdTokenProvider _tokenProvider;
+  final bool _ownsHttpClient;
+  final ApiTokenProvider _tokenProvider;
+  final Uri _baseUri;
+  final Duration _timeout;
 
-  static String _normalizeBaseUrl(String raw) {
-    return raw.endsWith('/') ? raw.substring(0, raw.length - 1) : raw;
+  static Future<String?> _firebaseIdToken() async {
+    final user = FirebaseAuth.instance.currentUser;
+    return user?.getIdToken();
   }
 
-  static Future<String?> _defaultTokenProvider() async {
-    return FirebaseAuth.instance.currentUser?.getIdToken();
-  }
-
-  Uri _buildUri(String path) {
-    final normalizedPath = path.startsWith('/') ? path : '/$path';
-    return Uri.parse('$_baseUrl$normalizedPath');
-  }
-
-  Future<Map<String, String>> _buildHeaders() async {
-    final headers = <String, String>{
-      'Content-Type': 'application/json',
-      'Accept': 'application/json',
-    };
-    final token = await _tokenProvider();
-    if (token != null && token.isNotEmpty) {
-      headers['Authorization'] = 'Bearer $token';
+  static Uri _parseBaseUri(String value) {
+    final uri = Uri.tryParse(value);
+    if (uri == null ||
+        (uri.scheme != 'http' && uri.scheme != 'https') ||
+        uri.host.isEmpty ||
+        uri.hasQuery ||
+        uri.hasFragment) {
+      throw ArgumentError.value(
+        value,
+        'baseUrl',
+        'Must be an HTTP(S) URL without a query or fragment.',
+      );
     }
-    return headers;
+
+    final path = uri.path.replaceFirst(RegExp(r'/+$'), '');
+    return uri.replace(path: '$path/');
   }
 
-  Future<dynamic> get(String path) async {
-    return _send(
-      () async => _httpClient
-          .get(_buildUri(path), headers: await _buildHeaders())
-          .timeout(const Duration(seconds: AppConstants.networkTimeoutSeconds)),
+  Future<ApiResponse<T>> get<T>(
+    String path, {
+    Map<String, String>? queryParameters,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) {
+    return request<T>(
+      'GET',
+      path,
+      queryParameters: queryParameters,
+      headers: headers,
+      requiresAuth: requiresAuth,
+      decode: decode,
     );
   }
 
-  Future<dynamic> post(String path, {Map<String, dynamic>? body}) async {
-    return _send(
-      () async => _httpClient
-          .post(
-            _buildUri(path),
-            headers: await _buildHeaders(),
-            body: body == null ? null : jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: AppConstants.networkTimeoutSeconds)),
+  Future<ApiResponse<T>> post<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? queryParameters,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) {
+    return request<T>(
+      'POST',
+      path,
+      body: body,
+      queryParameters: queryParameters,
+      headers: headers,
+      requiresAuth: requiresAuth,
+      decode: decode,
     );
   }
 
-  Future<dynamic> put(String path, {Map<String, dynamic>? body}) async {
-    return _send(
-      () async => _httpClient
-          .put(
-            _buildUri(path),
-            headers: await _buildHeaders(),
-            body: body == null ? null : jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: AppConstants.networkTimeoutSeconds)),
+  Future<ApiResponse<T>> put<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? queryParameters,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) {
+    return request<T>(
+      'PUT',
+      path,
+      body: body,
+      queryParameters: queryParameters,
+      headers: headers,
+      requiresAuth: requiresAuth,
+      decode: decode,
     );
   }
 
-  Future<dynamic> patch(String path, {Map<String, dynamic>? body}) async {
-    return _send(
-      () async => _httpClient
-          .patch(
-            _buildUri(path),
-            headers: await _buildHeaders(),
-            body: body == null ? null : jsonEncode(body),
-          )
-          .timeout(const Duration(seconds: AppConstants.networkTimeoutSeconds)),
+  Future<ApiResponse<T>> patch<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? queryParameters,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) {
+    return request<T>(
+      'PATCH',
+      path,
+      body: body,
+      queryParameters: queryParameters,
+      headers: headers,
+      requiresAuth: requiresAuth,
+      decode: decode,
     );
   }
 
-  Future<dynamic> delete(String path) async {
-    return _send(
-      () async => _httpClient
-          .delete(_buildUri(path), headers: await _buildHeaders())
-          .timeout(const Duration(seconds: AppConstants.networkTimeoutSeconds)),
+  Future<ApiResponse<T>> delete<T>(
+    String path, {
+    Object? body,
+    Map<String, String>? queryParameters,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) {
+    return request<T>(
+      'DELETE',
+      path,
+      body: body,
+      queryParameters: queryParameters,
+      headers: headers,
+      requiresAuth: requiresAuth,
+      decode: decode,
     );
   }
 
-  Future<dynamic> _send(Future<http.Response> Function() requestFn) async {
-    try {
-      final response = await requestFn();
-      return _parseResponse(response);
-    } catch (error) {
-      throw mapNetworkException(error);
-    }
-  }
-
-  dynamic _parseResponse(http.Response response) {
-    Map<String, dynamic>? decoded;
-    if (response.body.isNotEmpty) {
+  Future<ApiResponse<T>> request<T>(
+    String method,
+    String path, {
+    Object? body,
+    Map<String, String>? queryParameters,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) async {
+    final request = http.Request(method, _buildUri(path, queryParameters));
+    request.headers['Accept'] = 'application/json';
+    request.headers.addAll(headers ?? const {});
+    if (body != null) {
+      request.headers['Content-Type'] = 'application/json; charset=utf-8';
       try {
-        final raw = jsonDecode(response.body);
-        if (raw is Map<String, dynamic>) {
-          decoded = raw;
-        }
-      } on FormatException {
-        throw ApiException(
-          type: response.statusCode >= 500
-              ? ApiErrorType.server
-              : ApiErrorType.unknown,
-          code: response.statusCode >= 500 ? 'INTERNAL_ERROR' : 'UNKNOWN_ERROR',
-          message: 'Invalid JSON response from server.',
-          statusCode: response.statusCode,
+        request.body = jsonEncode(body);
+      } catch (_) {
+        throw const ApiException(
+          type: ApiErrorType.unknown,
+          message: 'The request body could not be encoded.',
+          code: 'UNKNOWN_ERROR',
         );
       }
     }
 
-    if (response.statusCode >= 200 && response.statusCode < 300) {
-      if (decoded != null && decoded.containsKey('data')) {
-        return decoded['data'];
-      }
-      return decoded;
+    if (requiresAuth) {
+      final token = await _getIdToken();
+      request.headers.removeWhere(
+        (name, value) => name.toLowerCase() == 'authorization',
+      );
+      request.headers['Authorization'] = 'Bearer $token';
     }
 
-    final errorMap = decoded?['error'] as Map<String, dynamic>?;
-    final details = errorMap?['details'];
-    throw mapHttpStatusToApiException(
-      statusCode: response.statusCode,
-      code: errorMap?['code'] as String?,
-      message: errorMap?['message'] as String?,
-      details: details is Map<String, dynamic> ? details : null,
+    final http.Response response;
+    try {
+      final streamedResponse =
+          await _httpClient.send(request).timeout(_timeout);
+      response =
+          await http.Response.fromStream(streamedResponse).timeout(_timeout);
+    } on TimeoutException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message: 'The request timed out. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on SocketException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The request failed unexpectedly.',
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+
+    return _parseResponse<T>(response, decode);
+  }
+
+  Future<String> _getIdToken() async {
+    try {
+      final token = await _tokenProvider().timeout(_timeout);
+      if (token == null || token.trim().isEmpty) {
+        throw const ApiException(
+          type: ApiErrorType.unauthorized,
+          message: 'Sign in is required to access this resource.',
+          code: 'UNAUTHORIZED',
+        );
+      }
+      return token;
+    } on ApiException {
+      rethrow;
+    } on TimeoutException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message: 'Timed out while checking your authentication.',
+        code: 'NETWORK_ERROR',
+      );
+    } on SocketException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to refresh your authentication. Check your connection.',
+        code: 'NETWORK_ERROR',
+      );
+    } on FirebaseAuthException catch (error) {
+      if (error.code == 'network-request-failed') {
+        throw const ApiException(
+          type: ApiErrorType.network,
+          message:
+              'Unable to refresh your authentication. Check your connection.',
+          code: 'NETWORK_ERROR',
+        );
+      }
+      throw ApiException(
+        type: ApiErrorType.unauthorized,
+        message: 'Your session has expired. Sign in again to continue.',
+        code: error.code,
+      );
+    } catch (_) {
+      throw const ApiException(
+        type: ApiErrorType.unknown,
+        message: 'Unable to obtain an authentication token.',
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+  }
+
+  Uri _buildUri(String path, Map<String, String>? queryParameters) {
+    final relativePath = path.startsWith('/') ? path.substring(1) : path;
+    final uri = _baseUri.resolve(relativePath);
+    if (queryParameters == null || queryParameters.isEmpty) {
+      return uri;
+    }
+    return uri.replace(
+      queryParameters: {...uri.queryParameters, ...queryParameters},
     );
   }
-}
 
-final apiClientProvider = Provider<ApiClient>((ref) {
-  return ApiClient();
-});
+  ApiResponse<T> _parseResponse<T>(
+    http.Response response,
+    ApiDecoder<T>? decode,
+  ) {
+    Object? decoded;
+    try {
+      decoded = jsonDecode(response.body);
+    } on FormatException {
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _httpException(response.statusCode, null);
+      }
+      throw ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The server returned an invalid response.',
+        statusCode: response.statusCode,
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+
+    if (response.statusCode < 200 || response.statusCode >= 300) {
+      throw _httpException(response.statusCode, decoded);
+    }
+
+    if (decoded is! Map) {
+      throw ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The server returned an invalid response.',
+        statusCode: response.statusCode,
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+
+    final envelope = Map<String, dynamic>.from(decoded);
+    if (envelope['success'] != true || !envelope.containsKey('data')) {
+      final error = envelope['error'];
+      final errorBody = error is Map ? Map<String, dynamic>.from(error) : null;
+      throw ApiException(
+        type: ApiErrorType.unknown,
+        message: _errorMessage(
+            errorBody, 'The server returned an invalid response.'),
+        statusCode: response.statusCode,
+        code: _errorCode(errorBody) ?? 'UNKNOWN_ERROR',
+        details: errorBody?['details'],
+      );
+    }
+
+    final rawMeta = envelope['meta'];
+    if (rawMeta != null && rawMeta is! Map) {
+      throw ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The server returned invalid response metadata.',
+        statusCode: response.statusCode,
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+
+    try {
+      final data =
+          decode == null ? envelope['data'] as T : decode(envelope['data']);
+      final meta =
+          rawMeta == null ? null : Map<String, dynamic>.from(rawMeta as Map);
+      return ApiResponse<T>(data: data, meta: meta);
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The server response could not be parsed.',
+        statusCode: response.statusCode,
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+  }
+
+  ApiException _httpException(int statusCode, Object? decoded) {
+    final envelope = decoded is Map ? Map<String, dynamic>.from(decoded) : null;
+    final rawError = envelope?['error'];
+    final error = rawError is Map ? Map<String, dynamic>.from(rawError) : null;
+    final (type, defaultCode, defaultMessage) = switch (statusCode) {
+      401 => (
+          ApiErrorType.unauthorized,
+          'UNAUTHORIZED',
+          'Your session has expired or is not authorized.',
+        ),
+      403 => (
+          ApiErrorType.forbidden,
+          'FORBIDDEN',
+          'You do not have permission to access this resource.',
+        ),
+      404 => (
+          ApiErrorType.notFound,
+          'NOT_FOUND',
+          'The requested resource was not found.',
+        ),
+      400 || 409 || 422 => (
+          ApiErrorType.validation,
+          'VALIDATION_ERROR',
+          'The request contains invalid or conflicting data.',
+        ),
+      >= 500 => (
+          ApiErrorType.server,
+          'INTERNAL_ERROR',
+          'The server could not complete the request.',
+        ),
+      _ => (
+          ApiErrorType.unknown,
+          'UNKNOWN_ERROR',
+          'The request failed with status $statusCode.',
+        ),
+    };
+
+    return ApiException(
+      type: type,
+      message: _errorMessage(error, defaultMessage),
+      statusCode: statusCode,
+      code: _errorCode(error) ?? defaultCode,
+      details: error?['details'],
+    );
+  }
+
+  String? _errorCode(Map<String, dynamic>? error) {
+    final code = error?['code'];
+    return code is String && code.isNotEmpty ? code : null;
+  }
+
+  String _errorMessage(Map<String, dynamic>? error, String fallback) {
+    final message = error?['message'];
+    return message is String && message.isNotEmpty ? message : fallback;
+  }
+
+  void close() {
+    if (_ownsHttpClient) {
+      _httpClient.close();
+    }
+  }
+}

@@ -1,17 +1,17 @@
 const express = require('express');
-const { authenticate, requireRole } = require('../middleware/auth.middleware');
+const { authMiddleware, requireRole } = require('../middleware/auth.middleware');
 const {
   createEmployersController,
 } = require('../controllers/employers.controller');
 
 function createEmployersRouter({
-  authMiddleware = authenticate,
+  authenticate = authMiddleware,
   roleMiddleware = requireRole,
   controller = createEmployersController(),
 } = {}) {
   const router = express.Router();
 
-  router.use(authMiddleware, roleMiddleware('employer'));
+  router.use(authenticate, roleMiddleware('employer'));
 
   router.get('/profile', controller.getProfile);
   router.put('/profile', controller.putProfile);

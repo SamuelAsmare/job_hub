@@ -1,14 +1,20 @@
+require('dotenv').config();
+
 const admin = require('firebase-admin');
 
-if (!admin.apps.length) {
-  admin.initializeApp();
+const projectId =
+  process.env.FIREBASE_PROJECT_ID ||
+  process.env.GCLOUD_PROJECT ||
+  process.env.GOOGLE_CLOUD_PROJECT;
+
+if (admin.apps.length === 0) {
+  admin.initializeApp(projectId ? { projectId } : {});
 }
 
-const db = admin.firestore();
-const auth = admin.auth();
+const firestore = admin.firestore();
 
 module.exports = {
   admin,
-  db,
-  auth,
+  auth: admin.auth(),
+  firestore,
 };
