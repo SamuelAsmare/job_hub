@@ -1,11 +1,21 @@
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
+import '../../../../core/network/api_client.dart';
 import '../../data/datasources/job_local_datasource.dart';
+import '../../data/datasources/job_remote_datasource.dart';
 import '../../data/repositories/job_repository_impl.dart';
 import '../../data/services/location_service.dart';
 import '../../domain/models/job.dart';
 import '../../domain/repositories/job_repository.dart';
+
+// Provides the API client for public REST requests.
+final apiClientProvider = Provider<ApiClient>((ref) {
+  final client = ApiClient();
+  ref.onDispose(client.close);
+  return client;
+});
 
 // Provides the location service.
 final locationServiceProvider = Provider<LocationService>((ref) {
@@ -23,10 +33,21 @@ final jobLocalDataSourceProvider = Provider<JobLocalDataSource>((ref) {
   return JobLocalDataSource();
 });
 
+// Provides the remote data source.
+final jobRemoteDataSourceProvider = Provider<JobRemoteDataSource>((ref) {
+  final apiClient = ref.watch(apiClientProvider);
+  return JobRemoteDataSource(apiClient);
+});
+
 // Provides the job repository.
 final jobRepositoryProvider = Provider<JobRepository>((ref) {
-  final dataSource = ref.watch(jobLocalDataSourceProvider);
-  return JobRepositoryImpl(dataSource);
+  final localDataSource = ref.watch(jobLocalDataSourceProvider);
+  final remoteDataSource = ref.watch(jobRemoteDataSourceProvider);
+
+  return JobRepositoryImpl(
+    localDataSource: localDataSource,
+    remoteDataSource: remoteDataSource,
+  );
 });
 
 // Provides all available jobs.
@@ -48,7 +69,7 @@ final jobSearchProvider =
   return repository.searchJobs(query);
 });
 
-/// Manages the active search query string in Riverpod instead of widget state.
+/// Manages the active search query string.
 class JobSearchQueryNotifier extends Notifier<String> {
   @override
   String build() => '';
@@ -73,13 +94,9 @@ final jobsByEmployerProvider =
 /// Provides nearby jobs using the user's current device location.
 final nearbyJobsProvider =
     FutureProvider.family<List<Job>, double>((ref, radiusInKm) async {
-  // Get the user's current GPS position.
   final position = await ref.watch(currentLocationProvider.future);
-
-  // Get the job repository.
   final repository = ref.watch(jobRepositoryProvider);
 
-  // Find jobs within the requested radius.
   return repository.getNearbyJobs(
     latitude: position.latitude,
     longitude: position.longitude,
