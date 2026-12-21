@@ -1,0 +1,49 @@
+const { sendError } = require('../utils/response');
+
+class HttpError extends Error {
+  constructor(status, code, message) {
+    super(message);
+    this.name = 'HttpError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
+function errorMiddleware(error, req, res, next) {
+  if (res.headersSent) {
+    return next(error);
+  }
+
+  if (error?.type === 'entity.parse.failed') {
+    return sendError(res, 400, 'BAD_REQUEST', 'The request body contains invalid JSON.');
+  }
+
+  const status =
+    Number.isInteger(error?.status) && error.status >= 400 && error.status < 600
+      ? error.status
+      : Number.isInteger(error?.statusCode) &&
+          error.statusCode >= 400 &&
+          error.statusCode < 600
+        ? error.statusCode
+        : 500;
+  const isHttpError = error instanceof HttpError;
+  const isProduction = process.env.NODE_ENV === 'production';
+  const canExposeDetails = !isProduction || (isHttpError && status < 500);
+  const code =
+    (canExposeDetails && isHttpError) ||
+    (!isProduction && typeof error?.code === 'string')
+      ? error.code
+      : status >= 500
+        ? 'INTERNAL_SERVER_ERROR'
+        : 'HTTP_ERROR';
+  const message =
+    canExposeDetails
+      ? error.message
+      : status >= 500
+        ? 'An unexpected error occurred.'
+        : 'The request could not be completed.';
+
+  return sendError(res, status, code, message);
+}
+
+module.exports = { errorMiddleware, HttpError };
