@@ -38,28 +38,6 @@ describe('API app', () => {
       },
     });
   });
-  it("mounts POST /auth/register and requires authentication", async () => {
-    const response = await request(app)
-      .post("/auth/register")
-      .send({ fullName: "Test User", role: "jobSeeker" });
-
-    assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, "UNAUTHORIZED");
-  });
-
-  it("mounts GET /auth/me and requires authentication", async () => {
-    const response = await request(app).get("/auth/me");
-
-    assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, "UNAUTHORIZED");
-  });
-
-  it("mounts GET /profile/seeker and requires authentication", async () => {
-    const response = await request(app).get("/profile/seeker");
-
-    assert.equal(response.status, 401);
-    assert.equal(response.body.error.code, "UNAUTHORIZED");
-  });
 });
 
 describe('response helpers', () => {

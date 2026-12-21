@@ -1,33 +1,25 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
-import '../../data/datasources/profile_remote_data_source.dart';
+import '../../data/datasources/profile_local_datasource.dart';
 import '../../data/repositories/job_seeker_profile_repository_impl.dart';
 import '../../domain/models/job_seeker_profile.dart';
 import '../../domain/repositories/job_seeker_profile_repository.dart';
-import '../../../../core/providers/api_client_provider.dart';
 
-final profileApiClientProvider = Provider<ApiClient>((ref) {
-  final client = ApiClient();
-  ref.onDispose(client.close);
-  return client;
+/// Provides the local profile data source.
+final profileLocalDataSourceProvider = Provider<ProfileLocalDataSource>((ref) {
+  return ProfileLocalDataSource();
 });
 
-final profileRemoteDataSourceProvider =
-    Provider<ProfileRemoteDataSource>((ref) {
-  return ProfileRemoteDataSource(
-    ref.watch(apiClientProvider),
-  );
-});
-
+/// Provides the profile repository.
 final jobSeekerProfileRepositoryProvider =
     Provider<JobSeekerProfileRepository>((ref) {
   return JobSeekerProfileRepositoryImpl(
-    ref.watch(profileRemoteDataSourceProvider),
+    ref.watch(profileLocalDataSourceProvider),
   );
 });
 
+/// Provides the authenticated user's profile.
 final profileProvider = FutureProvider<JobSeekerProfile?>((ref) async {
   final user = ref.watch(currentUserProvider);
 
@@ -38,10 +30,14 @@ final profileProvider = FutureProvider<JobSeekerProfile?>((ref) async {
   return ref.watch(jobSeekerProfileRepositoryProvider).getProfile(user.id);
 });
 
-final updateProfileProvider =
-    Provider<Future<void> Function(JobSeekerProfile)>((ref) {
+/// Updates the authenticated user's profile.
+final updateProfileProvider = Provider<
+    Future<void> Function(
+      JobSeekerProfile profile,
+    )>((ref) {
   return (profile) async {
     await ref.read(jobSeekerProfileRepositoryProvider).updateProfile(profile);
+
     ref.invalidate(profileProvider);
   };
 });

@@ -4,54 +4,11 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/core/providers/app_providers.dart';
 import 'package:job_hub/core/router/app_router.dart';
 import 'package:job_hub/core/router/route_names.dart';
-import 'package:job_hub/features/authentication/domain/models/user.dart'
-    as auth;
-import 'package:job_hub/features/authentication/domain/repositories/auth_repository.dart'
-    as auth;
-import 'package:job_hub/features/authentication/presentation/providers/auth_provider.dart';
-import 'package:job_hub/features/profile/presentation/providers/profile_provider.dart';
-
-class FakeAuthRepository implements auth.AuthRepository {
-  @override
-  Future<auth.User?> login(String email, String password) async {
-    return const auth.User(
-      id: 'test-user-001',
-      fullName: 'Abebe Kebede',
-      email: 'abebe@example.com',
-      role: auth.UserRole.jobSeeker,
-    );
-  }
-
-  @override
-  Future<auth.User?> register({
-    required String fullName,
-    required String email,
-    required String password,
-    required auth.UserRole role,
-  }) async {
-    return auth.User(
-      id: 'test-user-001',
-      fullName: fullName,
-      email: email,
-      role: role,
-    );
-  }
-
-  @override
-  Future<void> logout() async {}
-
-  @override
-  Future<auth.User?> getCurrentUser() async => null;
-}
 
 void main() {
   group('AppProviders', () {
     test('appSessionProvider manages signIn, switchRole, and signOut', () {
-      final container = ProviderContainer(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
 
       expect(
@@ -288,12 +245,7 @@ void main() {
 
     testWidgets('sign in after guest apply returns to the application form',
         (tester) async {
-      final container = ProviderContainer(
-        overrides: [
-          authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
-          profileProvider.overrideWith((ref) async => null),
-        ],
-      );
+      final container = ProviderContainer();
       addTearDown(container.dispose);
       final router = container.read(appRouterProvider);
 

@@ -1,23 +1,18 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/providers/api_client_provider.dart';
-import '../../../../core/providers/app_providers.dart' as app;
-import '../../data/datasources/auth_firebase_data_source.dart';
+import '../../data/datasources/auth_local_datasource.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/models/user.dart';
 import '../../domain/repositories/auth_repository.dart';
 
-/// Provides Firebase authentication.
-final authFirebaseDataSourceProvider = Provider<AuthFirebaseDataSource>((ref) {
-  return AuthFirebaseDataSource();
+/// Provides the in-memory authentication data source.
+final authLocalDataSourceProvider = Provider<AuthLocalDataSource>((ref) {
+  return AuthLocalDataSource();
 });
 
 /// Provides the authentication repository.
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  return AuthRepositoryImpl(
-    ref.watch(authFirebaseDataSourceProvider),
-    ref.watch(apiClientProvider),
-  );
+  return AuthRepositoryImpl(ref.watch(authLocalDataSourceProvider));
 });
 
 /// Authentication state.
@@ -44,31 +39,16 @@ class AuthState {
   }
 }
 
-/// Manages authentication operations and application session state.
+/// Manages authentication operations and state.
 class AuthController extends Notifier<AuthState> {
   AuthRepository get _repository => ref.read(authRepositoryProvider);
-
-  void _syncAppSession(User user) {
-    final role = switch (user.role) {
-      UserRole.jobSeeker => app.UserRole.jobSeeker,
-      UserRole.employer => app.UserRole.employer,
-    };
-
-    ref.read(app.appSessionProvider.notifier).signIn(
-          userId: user.id,
-          role: role,
-        );
-  }
 
   @override
   AuthState build() {
     return const AuthState();
   }
 
-  Future<bool> login({
-    required String email,
-    required String password,
-  }) async {
+  Future<bool> login({required String email, required String password}) async {
     if (email.trim().isEmpty || password.isEmpty) {
       state = state.copyWith(
         errorMessage: 'Please enter your email and password.',
@@ -82,17 +62,18 @@ class AuthController extends Notifier<AuthState> {
       final user = await _repository.login(email, password);
 
       if (user == null) {
-        state = const AuthState(
+        state = state.copyWith(
+          isLoading: false,
           errorMessage: 'Invalid email or password.',
         );
         return false;
       }
 
-      _syncAppSession(user);
       state = AuthState(user: user);
       return true;
     } catch (_) {
-      state = const AuthState(
+      state = state.copyWith(
+        isLoading: false,
         errorMessage: 'Something went wrong. Please try again.',
       );
       return false;
@@ -123,17 +104,18 @@ class AuthController extends Notifier<AuthState> {
       );
 
       if (user == null) {
-        state = const AuthState(
+        state = state.copyWith(
+          isLoading: false,
           errorMessage: 'This email is already registered.',
         );
         return false;
       }
 
-      _syncAppSession(user);
       state = AuthState(user: user);
       return true;
     } catch (_) {
-      state = const AuthState(
+      state = state.copyWith(
+        isLoading: false,
         errorMessage: 'Registration failed. Please try again.',
       );
       return false;
@@ -145,7 +127,6 @@ class AuthController extends Notifier<AuthState> {
 
     try {
       await _repository.logout();
-      ref.read(app.appSessionProvider.notifier).signOut();
       state = const AuthState();
     } catch (_) {
       state = state.copyWith(
