@@ -92,6 +92,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Find Your Next Opportunity'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.welcome,
+      );
+    });
+
+    testWidgets('allows unauthenticated users to access welcome and auth',
+        (tester) async {
+      for (final location in [RouteNames.welcome, RouteNames.auth]) {
+        final router = createAppRouter(
+          readSession: () => const AppSessionState(),
+          initialLocation: location,
+        );
+
+        await tester.pumpWidget(
+          ProviderScope(
+            child: MaterialApp.router(routerConfig: router),
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(router.routeInformationProvider.value.uri.path, location);
+        router.dispose();
+      }
     });
 
     testWidgets('allows guests to browse job search', (tester) async {
@@ -108,6 +132,52 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Search Jobs'), findsOneWidget);
+    });
+
+    testWidgets('allows authenticated job seekers on protected routes',
+        (tester) async {
+      final router = createAppRouter(
+        readSession: () => const AppSessionState.sampleJobSeeker(),
+        initialLocation: RouteNames.jobSeekerHome,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.jobSeekerHome,
+      );
+      router.dispose();
+    });
+
+    testWidgets('allows authenticated employers on employer routes',
+        (tester) async {
+      final router = createAppRouter(
+        readSession: () => const AppSessionState(
+          userId: 'emp_001',
+          role: UserRole.employer,
+          isAuthenticated: true,
+        ),
+        initialLocation: RouteNames.employerDashboard,
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.employerDashboard,
+      );
+      router.dispose();
     });
 
     testWidgets('allows guests to view job details', (tester) async {
@@ -142,6 +212,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Welcome Back'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.auth,
+      );
       expect(
         router.routeInformationProvider.value.uri.queryParameters['redirect'],
         RouteNames.applyJobPath('job_001'),
@@ -235,6 +309,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Find your next opportunity'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.jobSeekerHome,
+      );
     });
 
     testWidgets('redirects employer away from job-seeker-only routes', (
@@ -257,6 +335,10 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Employer Dashboard'), findsOneWidget);
+      expect(
+        router.routeInformationProvider.value.uri.path,
+        RouteNames.employerDashboard,
+      );
     });
   });
 }
