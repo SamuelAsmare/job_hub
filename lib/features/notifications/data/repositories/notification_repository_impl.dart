@@ -1,38 +1,91 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+
 import '../../domain/models/notification.dart';
 import '../../domain/repositories/notification_repository.dart';
-import '../sample_data/sample_notifications.dart';
 
 class NotificationRepositoryImpl implements NotificationRepository {
-  final List<Notification> _notifications;
+  NotificationRepositoryImpl({FirebaseFirestore? firestore})
+      : _firestore = firestore ?? FirebaseFirestore.instance;
 
-  NotificationRepositoryImpl({List<Notification>? initialNotifications})
-      : _notifications = List<Notification>.from(
-          initialNotifications ?? sampleNotifications,
-        );
+  static const _collectionName = 'notifications';
+
+  final FirebaseFirestore _firestore;
+
+  CollectionReference<Map<String, dynamic>> get _notifications =>
+      _firestore.collection(_collectionName);
 
   @override
   Future<List<Notification>> getNotifications(String userId) async {
-    final userNotifications = _notifications
-        .where((notification) => notification.userId == userId)
-        .toList()
-      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
-    return List<Notification>.unmodifiable(userNotifications);
+    if (userId.trim().isEmpty) return const [];
+
+    final snapshot = await _notifications
+        .where('userId', isEqualTo: userId)
+        .orderBy('createdAt', descending: true)
+        .get();
+
+    return List<Notification>.unmodifiable(
+      snapshot.docs
+          .where((document) => document.data()['userId'] == userId)
+          .map(_notificationFromDocument),
+    );
   }
 
   @override
-  Future<void> markAsRead(String notificationId) async {
-    final index = _notifications.indexWhere((n) => n.id == notificationId);
-    if (index != -1) {
-      _notifications[index] = _notifications[index].copyWith(isRead: true);
-    }
+  Future<void> markAsRead(String userId, String notificationId) async {
+    if (userId.trim().isEmpty || notificationId.trim().isEmpty) return;
+
+    final snapshot = await _notifications
+        .where('userId', isEqualTo: userId)
+        .where('id', isEqualTo: notificationId)
+        .limit(1)
+        .get();
+    if (snapshot.docs.isEmpty) return;
+
+    final document = snapshot.docs.single;
+    if (document.data()['isRead'] == true) return;
+
+    await document.reference.update({'isRead': true});
   }
 
   @override
   Future<void> markAllAsRead(String userId) async {
-    for (int i = 0; i < _notifications.length; i++) {
-      if (_notifications[i].userId == userId && !_notifications[i].isRead) {
-        _notifications[i] = _notifications[i].copyWith(isRead: true);
+    if (userId.trim().isEmpty) return;
+
+    final snapshot = await _notifications
+        .where('userId', isEqualTo: userId)
+        .where('isRead', isEqualTo: false)
+        .get();
+    if (snapshot.docs.isEmpty) return;
+
+    for (var start = 0; start < snapshot.docs.length; start += 500) {
+      final batch = _firestore.batch();
+      final end = (start + 500).clamp(0, snapshot.docs.length);
+      for (final document in snapshot.docs.sublist(start, end)) {
+        batch.update(document.reference, {'isRead': true});
       }
+      await batch.commit();
     }
+  }
+
+  Notification _notificationFromDocument(
+    QueryDocumentSnapshot<Map<String, dynamic>> document,
+  ) {
+    final data = document.data();
+    final createdAt = data['createdAt'];
+    if (createdAt is! Timestamp) {
+      throw StateError(
+        'Notification ${document.id} has an invalid createdAt value.',
+      );
+    }
+
+    return Notification(
+      id: data['id'] as String,
+      userId: data['userId'] as String,
+      title: data['title'] as String,
+      message: data['message'] as String,
+      type: data['type'] as String,
+      isRead: data['isRead'] as bool,
+      createdAt: createdAt.toDate(),
+    );
   }
 }
