@@ -31,7 +31,20 @@ function createProfileController(profileService) {
     }
   }
 
-  return { getSeekerProfile, updateSeekerProfile };
+  async function getSeekerProfileByUserId(req, res, next) {
+    try {
+      const result = await profileService.getSeekerProfileByUserId(
+        req.user,
+        req.params.userId,
+      );
+
+      return res.json({ success: true, data: result });
+    } catch (error) {
+      return next(error);
+    }
+  }
+
+  return { getSeekerProfile, getSeekerProfileByUserId, updateSeekerProfile };
 }
 
 module.exports = { createProfileController };

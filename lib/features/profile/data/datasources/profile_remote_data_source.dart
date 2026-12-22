@@ -23,6 +23,15 @@ class ProfileRemoteDataSource {
     );
   }
 
+  Future<Map<String, dynamic>> getSeekerProfileByUserId(String userId) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
+      'profile/seeker/$userId',
+      decode: (json) => Map<String, dynamic>.from(json as Map),
+    );
+
+    return response.data;
+  }
+
   Future<void> updateProfile(JobSeekerProfile profile) async {
     await _apiClient.put<Map<String, dynamic>>(
       'profile/seeker',
