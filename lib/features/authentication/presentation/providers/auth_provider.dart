@@ -1,11 +1,32 @@
+import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/providers/api_client_provider.dart';
 import '../../../../core/providers/app_providers.dart' as app;
 import '../../data/datasources/auth_firebase_data_source.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import '../../domain/models/user.dart';
 import '../../domain/repositories/auth_repository.dart';
+
+String _authErrorMessage(Object error, String fallback) {
+  if (error is ApiException) return error.message;
+
+  if (error is firebase.FirebaseAuthException) {
+    return switch (error.code) {
+      'email-already-in-use' => 'This email is already registered.',
+      'invalid-credential' ||
+      'user-not-found' ||
+      'wrong-password' =>
+        'Invalid email or password.',
+      'network-request-failed' =>
+        'Unable to reach the authentication service. Check your connection.',
+      _ => fallback,
+    };
+  }
+
+  return fallback;
+}
 
 /// Provides Firebase authentication.
 final authFirebaseDataSourceProvider = Provider<AuthFirebaseDataSource>((ref) {
@@ -65,6 +86,12 @@ class AuthController extends Notifier<AuthState> {
     return const AuthState();
   }
 
+  void clearError() {
+    if (state.errorMessage != null) {
+      state = state.copyWith(errorMessage: null);
+    }
+  }
+
   Future<bool> login({
     required String email,
     required String password,
@@ -98,9 +125,12 @@ class AuthController extends Notifier<AuthState> {
       _syncAppSession(user);
       state = AuthState(user: user);
       return true;
-    } catch (_) {
-      state = const AuthState(
-        errorMessage: 'Something went wrong. Please try again.',
+    } catch (error) {
+      state = AuthState(
+        errorMessage: _authErrorMessage(
+          error,
+          'Something went wrong. Please try again.',
+        ),
       );
       return false;
     }
@@ -146,9 +176,12 @@ class AuthController extends Notifier<AuthState> {
       _syncAppSession(user);
       state = AuthState(user: user);
       return true;
-    } catch (_) {
-      state = const AuthState(
-        errorMessage: 'Registration failed. Please try again.',
+    } catch (error) {
+      state = AuthState(
+        errorMessage: _authErrorMessage(
+          error,
+          'Registration failed. Please try again.',
+        ),
       );
       return false;
     }

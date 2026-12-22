@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../domain/models/application.dart';
+import '../../domain/services/offline_resume_checker.dart';
 import '../providers/application_provider.dart';
 
 class ApplyJobScreen extends ConsumerStatefulWidget {
@@ -74,21 +75,15 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
     }
   }
 
-  Future<void> _requestAiReview() async {
-    if (_selectedCv == null && _activeSavedCvUrl() == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select your CV first.')),
-      );
-      return;
-    }
-
+  Future<void> _openOfflineResumeReview() async {
     setState(() {
       _isRequestingAiReview = true;
     });
 
-    // AI review needs a real backend service.
-    // We do not generate fake feedback or expose API keys in Flutter.
-    await Future<void>.delayed(Duration.zero);
+    final completed = await showDialog<bool>(
+      context: context,
+      builder: (_) => const _OfflineResumeReviewDialog(),
+    );
 
     if (!mounted) return;
 
@@ -96,13 +91,13 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
       _isRequestingAiReview = false;
     });
 
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'AI review is not connected yet. You can still submit your application.',
+    if (completed == true) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Offline resume checklist completed.'),
         ),
-      ),
-    );
+      );
+    }
   }
 
   Future<void> _submitApplication() async {
@@ -272,21 +267,22 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
               ],
               const SizedBox(height: 20),
               Text(
-                'AI Resume Review (Optional)',
+                'Offline Resume Checklist (No API)',
                 style: Theme.of(context).textTheme.titleMedium,
               ),
               const SizedBox(height: 8),
               const Text(
-                'Get suggestions about your CV before submitting. '
-                'This feature will be available when the AI backend is connected.',
+                'Paste your resume text for a basic checklist that runs on this '
+                'device. This is not generative AI, and the selected file is '
+                'not read or uploaded for this check.',
               ),
               const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: _isSubmitting || _isRequestingAiReview
                     ? null
-                    : _requestAiReview,
+                    : _openOfflineResumeReview,
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Review my CV with AI'),
+                label: const Text('Check resume text'),
               ),
               const SizedBox(height: 24),
               Text(
@@ -330,6 +326,125 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
           ),
         ),
       ),
+    );
+  }
+}
+
+class _OfflineResumeReviewDialog extends StatefulWidget {
+  const _OfflineResumeReviewDialog();
+
+  @override
+  State<_OfflineResumeReviewDialog> createState() =>
+      _OfflineResumeReviewDialogState();
+}
+
+class _OfflineResumeReviewDialogState
+    extends State<_OfflineResumeReviewDialog> {
+  final _resumeController = TextEditingController();
+  final _checker = const OfflineResumeChecker();
+  List<ResumeReviewFinding>? _findings;
+  String? _errorMessage;
+
+  @override
+  void dispose() {
+    _resumeController.dispose();
+    super.dispose();
+  }
+
+  void _review() {
+    if (_resumeController.text.trim().isEmpty) {
+      setState(() {
+        _errorMessage = 'Paste your resume text to run the checklist.';
+        _findings = null;
+      });
+      return;
+    }
+
+    setState(() {
+      _errorMessage = null;
+      _findings = _checker.review(_resumeController.text);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final findings = _findings;
+    return AlertDialog(
+      title: const Text('Offline Resume Checklist'),
+      content: SizedBox(
+        width: 440,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'Paste resume text below. It is checked on this device with '
+                'simple rules; no AI model, API, or network request is used.',
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: _resumeController,
+                minLines: 5,
+                maxLines: 9,
+                decoration: const InputDecoration(
+                  labelText: 'Resume text',
+                  hintText: 'Paste the text from your resume here',
+                  border: OutlineInputBorder(),
+                  alignLabelWithHint: true,
+                ),
+              ),
+              if (_errorMessage != null) ...[
+                const SizedBox(height: 8),
+                Text(
+                  _errorMessage!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error),
+                ),
+              ],
+              if (findings != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  '${findings.where((finding) => finding.passed).length} of '
+                  '${findings.length} checklist items found.',
+                  style: Theme.of(context).textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                ...findings.map(
+                  (finding) => ListTile(
+                    contentPadding: EdgeInsets.zero,
+                    leading: Icon(
+                      finding.passed
+                          ? Icons.check_circle_outline
+                          : Icons.info_outline,
+                      color: finding.passed
+                          ? Theme.of(context).colorScheme.primary
+                          : Theme.of(context).colorScheme.tertiary,
+                    ),
+                    title: Text(finding.title),
+                    subtitle: finding.passed ? null : Text(finding.suggestion),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context, findings != null),
+          child: Text(findings == null ? 'Close' : 'Done'),
+        ),
+        if (findings == null)
+          FilledButton(
+            onPressed: _review,
+            child: const Text('Run checklist'),
+          )
+        else
+          FilledButton(
+            onPressed: _review,
+            child: const Text('Check again'),
+          ),
+      ],
     );
   }
 }

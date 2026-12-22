@@ -17,19 +17,25 @@ class AuthFirebaseDataSource {
     );
   }
 
-  Future<firebase.UserCredential> register({
+  Future<void> register({
     required String fullName,
     required String email,
     required String password,
   }) async {
+    final normalizedEmail = email.trim();
+    final currentUser = _firebaseAuth.currentUser;
+    if (currentUser != null &&
+        currentUser.email?.toLowerCase() == normalizedEmail.toLowerCase()) {
+      await currentUser.updateDisplayName(fullName.trim());
+      return;
+    }
+
     final credential = await _firebaseAuth.createUserWithEmailAndPassword(
-      email: email.trim(),
+      email: normalizedEmail,
       password: password,
     );
 
     await credential.user?.updateDisplayName(fullName.trim());
-
-    return credential;
   }
 
   Future<void> logout() {

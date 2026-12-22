@@ -255,7 +255,12 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
                           TextButton(
                             onPressed: authState.isLoading
                                 ? null
-                                : widget.onSwitchMode,
+                                : () {
+                                    ref
+                                        .read(authProvider.notifier)
+                                        .clearError();
+                                    widget.onSwitchMode?.call();
+                                  },
                             child: Text(
                               _isRegistration
                                   ? 'Already have an account? Sign In'

@@ -1,5 +1,7 @@
+import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:job_hub/core/errors/api_exception.dart';
 import 'package:job_hub/core/providers/app_providers.dart' as app;
 import 'package:job_hub/features/authentication/domain/models/user.dart';
 import 'package:job_hub/features/authentication/domain/repositories/auth_repository.dart';
@@ -8,10 +10,12 @@ import 'package:job_hub/features/authentication/presentation/providers/auth_prov
 class FakeAuthRepository implements AuthRepository {
   User? user;
   bool shouldFail = false;
+  Object? failure;
   bool loggedOut = false;
 
   @override
   Future<User?> login(String email, String password) async {
+    if (failure != null) throw failure!;
     if (shouldFail) throw Exception('Login failed');
     return user;
   }
@@ -23,6 +27,7 @@ class FakeAuthRepository implements AuthRepository {
     required String password,
     required UserRole role,
   }) async {
+    if (failure != null) throw failure!;
     if (shouldFail) throw Exception('Registration failed');
     return user;
   }
@@ -228,6 +233,64 @@ void main() {
       expect(success, isFalse);
       expect(container.read(authProvider).isAuthenticated, isFalse);
       expect(container.read(app.currentUserIdProvider), isNull);
+    });
+
+    test('login displays the API error when profile lookup fails', () async {
+      repository.failure = const ApiException(
+        type: ApiErrorType.notFound,
+        message: 'Your account has not been registered with JobHub.',
+        statusCode: 404,
+        code: 'USER_NOT_REGISTERED',
+      );
+
+      final success = await container.read(authProvider.notifier).login(
+            email: 'abebe@example.com',
+            password: 'password123',
+          );
+
+      expect(success, isFalse);
+      expect(
+        container.read(authProvider).errorMessage,
+        'Your account has not been registered with JobHub.',
+      );
+      expect(container.read(app.currentUserIdProvider), isNull);
+    });
+
+    test('clearError removes the previous authentication error', () async {
+      repository.failure = const ApiException(
+        type: ApiErrorType.notFound,
+        message: 'Your account has not been registered with JobHub.',
+        statusCode: 404,
+        code: 'USER_NOT_REGISTERED',
+      );
+
+      await container.read(authProvider.notifier).login(
+            email: 'abebe@example.com',
+            password: 'password123',
+          );
+      container.read(authProvider.notifier).clearError();
+
+      expect(container.read(authProvider).errorMessage, isNull);
+    });
+
+    test('registration explains when Firebase email is already in use',
+        () async {
+      repository.failure = firebase.FirebaseAuthException(
+        code: 'email-already-in-use',
+      );
+
+      final success = await container.read(authProvider.notifier).register(
+            fullName: 'Abebe Kebede',
+            email: 'abebe@example.com',
+            password: 'password123',
+            role: UserRole.jobSeeker,
+          );
+
+      expect(success, isFalse);
+      expect(
+        container.read(authProvider).errorMessage,
+        'This email is already registered.',
+      );
     });
 
     test('logout clears authentication and application session', () async {
