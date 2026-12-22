@@ -72,5 +72,21 @@ void main() {
 
       expect(applications, hasLength(2));
     });
+
+    test('gets applications by job and updates status locally', () async {
+      await repository.submitApplication(createApplication());
+
+      final applicants = await repository.getApplicationsByJob('job-1');
+      expect(applicants, hasLength(1));
+
+      final updated = await repository.updateApplicationStatus(
+        'application-1',
+        ApplicationStatus.shortlisted,
+        employerFeedback: 'Strong profile',
+      );
+
+      expect(updated.status, ApplicationStatus.shortlisted);
+      expect(updated.employerFeedback, 'Strong profile');
+    });
   });
 }
