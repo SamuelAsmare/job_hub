@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:latlong2/latlong.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../jobs/domain/models/job.dart';
+import '../../../jobs/presentation/providers/job_provider.dart';
 import '../providers/employer_provider.dart';
 
 class PostVacancyScreen extends ConsumerStatefulWidget {
@@ -28,6 +31,8 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
   final _requirementsController = TextEditingController();
 
   String _employmentType = 'Full-time';
+  double? _latitude;
+  double? _longitude;
   bool _isSaving = false;
   bool _initialized = false;
 
@@ -54,11 +59,24 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     _descriptionController.text = job.description;
     _requirementsController.text = job.requirements.join('\n');
     _employmentType = job.employmentType;
+    _latitude = job.latitude;
+    _longitude = job.longitude;
     _initialized = true;
   }
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
+
+    if (_latitude == null || _longitude == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Choose the vacancy location on the map before publishing.',
+          ),
+        ),
+      );
+      return;
+    }
 
     final employerId = ref.read(employerIdProvider);
     if (employerId == null || employerId.isEmpty) {
@@ -102,6 +120,8 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
         postedAt: existing?.postedAt ?? DateTime.now(),
         deadline: existing?.deadline,
         employerId: employerId,
+        latitude: _latitude,
+        longitude: _longitude,
       );
 
       late final Job saved;
@@ -143,6 +163,36 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     } finally {
       if (mounted) setState(() => _isSaving = false);
     }
+  }
+
+  Future<void> _selectMapLocation() async {
+    late final LatLng initialCenter;
+    if (_latitude != null && _longitude != null) {
+      initialCenter = LatLng(_latitude!, _longitude!);
+    } else {
+      try {
+        final position = await ref.read(currentLocationProvider.future);
+        initialCenter = LatLng(position.latitude, position.longitude);
+      } catch (error) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not get your location: $error')),
+        );
+        return;
+      }
+    }
+
+    if (!mounted) return;
+    final selectedLocation = await showDialog<LatLng>(
+      context: context,
+      builder: (_) => _VacancyLocationPicker(initialCenter: initialCenter),
+    );
+    if (selectedLocation == null || !mounted) return;
+
+    setState(() {
+      _latitude = selectedLocation.latitude;
+      _longitude = selectedLocation.longitude;
+    });
   }
 
   @override
@@ -239,6 +289,23 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
             _field(_titleController, 'Job Title'),
             _field(_companyController, 'Company Name'),
             _field(_locationController, 'Location'),
+            OutlinedButton.icon(
+              onPressed: _isSaving ? null : _selectMapLocation,
+              icon: const Icon(Icons.location_on_outlined),
+              label: Text(
+                _latitude == null ? 'Set map location' : 'Change map location',
+              ),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 16),
+              child: Text(
+                _latitude == null
+                    ? 'A map pin is required for this vacancy to appear in Nearby Jobs.'
+                    : 'Map pin selected: ${_latitude!.toStringAsFixed(5)}, '
+                        '${_longitude!.toStringAsFixed(5)}',
+                style: Theme.of(context).textTheme.bodySmall,
+              ),
+            ),
             DropdownButtonFormField<String>(
               initialValue: _employmentType,
               decoration: const InputDecoration(
@@ -264,7 +331,9 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
               },
             ),
             const SizedBox(height: 16),
-            _field(_salaryController, 'Salary in ETB (optional, e.g. 30,000 Birr)', required: false),
+            _field(
+                _salaryController, 'Salary in ETB (optional, e.g. 30,000 Birr)',
+                required: false),
             _field(
               _descriptionController,
               'Job Description',
@@ -315,6 +384,86 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
                 : null
             : null,
       ),
+    );
+  }
+}
+
+class _VacancyLocationPicker extends StatefulWidget {
+  const _VacancyLocationPicker({required this.initialCenter});
+
+  final LatLng initialCenter;
+
+  @override
+  State<_VacancyLocationPicker> createState() => _VacancyLocationPickerState();
+}
+
+class _VacancyLocationPickerState extends State<_VacancyLocationPicker> {
+  late LatLng _selectedLocation = widget.initialCenter;
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Pin vacancy location'),
+      content: SizedBox(
+        width: MediaQuery.sizeOf(context).width * 0.8,
+        height: 380,
+        child: Column(
+          children: [
+            Expanded(
+              child: FlutterMap(
+                options: MapOptions(
+                  initialCenter: widget.initialCenter,
+                  initialZoom: 15,
+                  onTap: (_, location) {
+                    setState(() => _selectedLocation = location);
+                  },
+                ),
+                children: [
+                  TileLayer(
+                    urlTemplate:
+                        'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+                    userAgentPackageName: 'com.smny.job_hub',
+                  ),
+                  MarkerLayer(
+                    markers: [
+                      Marker(
+                        point: _selectedLocation,
+                        width: 48,
+                        height: 48,
+                        child: const Icon(
+                          Icons.location_pin,
+                          color: Colors.red,
+                          size: 44,
+                        ),
+                      ),
+                    ],
+                  ),
+                  const RichAttributionWidget(
+                    attributions: [
+                      TextSourceAttribution('OpenStreetMap contributors'),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              'Tap the map to place the pin at the job location.',
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.pop(context, _selectedLocation),
+          child: const Text('Use this location'),
+        ),
+      ],
     );
   }
 }

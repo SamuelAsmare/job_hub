@@ -122,6 +122,7 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
       children: [
         TileLayer(
           urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.smny.job_hub',
         ),
         MarkerLayer(
           markers: [
