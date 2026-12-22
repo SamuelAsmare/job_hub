@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:job_hub/core/providers/app_providers.dart';
 import 'package:job_hub/core/router/app_router.dart';
 import 'package:job_hub/core/router/route_names.dart';
@@ -10,6 +11,10 @@ import 'package:job_hub/features/authentication/domain/repositories/auth_reposit
     as auth;
 import 'package:job_hub/features/authentication/presentation/providers/auth_provider.dart';
 import 'package:job_hub/features/profile/presentation/providers/profile_provider.dart';
+import 'package:job_hub/features/jobs/data/sample_data/sample_jobs.dart';
+import 'package:job_hub/features/jobs/domain/models/job.dart';
+import 'package:job_hub/features/jobs/domain/repositories/job_repository.dart';
+import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
 
 class FakeAuthRepository implements auth.AuthRepository {
   @override
@@ -44,6 +49,57 @@ class FakeAuthRepository implements auth.AuthRepository {
   Future<auth.User?> getCurrentUser() async => null;
 }
 
+class _FakeJobRepository implements JobRepository {
+  @override
+  Future<List<Job>> getJobs() async => sampleJobs;
+
+  @override
+  Future<Job?> getJobById(String jobId) async {
+    for (final job in sampleJobs) {
+      if (job.id == jobId) return job;
+    }
+    return null;
+  }
+
+  @override
+  Future<List<Job>> searchJobs(String query) async {
+    final normalizedQuery = query.toLowerCase();
+    if (normalizedQuery.isEmpty) return sampleJobs;
+
+    return sampleJobs
+        .where(
+          (job) =>
+              job.title.toLowerCase().contains(normalizedQuery) ||
+              job.companyName.toLowerCase().contains(normalizedQuery) ||
+              job.location.toLowerCase().contains(normalizedQuery),
+        )
+        .toList();
+  }
+
+  @override
+  Future<List<Job>> getJobsByEmployer(String employerId) async =>
+      sampleJobs.where((job) => job.employerId == employerId).toList();
+
+  @override
+  Future<List<Job>> getNearbyJobs({
+    required double latitude,
+    required double longitude,
+    required double radiusInKm,
+  }) async =>
+      sampleJobs
+          .where((job) => job.latitude != null && job.longitude != null)
+          .toList();
+}
+
+Widget _routerTestApp(GoRouter router) {
+  return ProviderScope(
+    overrides: [
+      jobRepositoryProvider.overrideWithValue(_FakeJobRepository()),
+    ],
+    child: MaterialApp.router(routerConfig: router),
+  );
+}
+
 void main() {
   group('AppProviders', () {
     test('appSessionProvider manages signIn, switchRole, and signOut', () {
@@ -61,9 +117,24 @@ void main() {
       expect(container.read(currentUserIdProvider), isNull);
       expect(container.read(currentUserRoleProvider), UserRole.guest);
 
+      expect(
+        () => container
+            .read(appSessionProvider.notifier)
+            .switchRole(UserRole.employer),
+        throwsStateError,
+      );
+
+      container.read(appSessionProvider.notifier).signIn(
+            userId: 'user_098',
+            role: UserRole.jobSeeker,
+          );
+      expect(container.read(currentUserIdProvider), 'user_098');
+      expect(container.read(currentUserRoleProvider), UserRole.jobSeeker);
+
       container.read(appSessionProvider.notifier).switchRole(UserRole.employer);
       expect(container.read(currentUserRoleProvider), UserRole.employer);
       expect(container.read(appSessionProvider).isAuthenticated, isTrue);
+      expect(container.read(currentUserIdProvider), 'user_098');
 
       container.read(appSessionProvider.notifier).signOut();
       expect(container.read(currentUserRoleProvider), UserRole.guest);
@@ -167,11 +238,7 @@ void main() {
         initialLocation: RouteNames.jobSearch,
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
+      await tester.pumpWidget(_routerTestApp(router));
       await tester.pumpAndSettle();
 
       expect(find.text('Search Jobs'), findsOneWidget);
@@ -184,11 +251,7 @@ void main() {
         initialLocation: RouteNames.jobSeekerHome,
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
+      await tester.pumpWidget(_routerTestApp(router));
       await tester.pumpAndSettle();
 
       expect(
@@ -229,11 +292,7 @@ void main() {
         initialLocation: RouteNames.jobDetailsPath('job_001'),
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
+      await tester.pumpWidget(_routerTestApp(router));
       await tester.pumpAndSettle();
 
       expect(find.text('Job Details'), findsOneWidget);
@@ -292,6 +351,7 @@ void main() {
         overrides: [
           authRepositoryProvider.overrideWithValue(FakeAuthRepository()),
           profileProvider.overrideWith((ref) async => null),
+          jobRepositoryProvider.overrideWithValue(_FakeJobRepository()),
         ],
       );
       addTearDown(container.dispose);
@@ -349,11 +409,7 @@ void main() {
         initialLocation: RouteNames.employerDashboard,
       );
 
-      await tester.pumpWidget(
-        ProviderScope(
-          child: MaterialApp.router(routerConfig: router),
-        ),
-      );
+      await tester.pumpWidget(_routerTestApp(router));
       await tester.pumpAndSettle();
 
       expect(find.text('Find your next opportunity'), findsOneWidget);

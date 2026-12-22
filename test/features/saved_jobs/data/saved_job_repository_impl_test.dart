@@ -1,100 +1,113 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/saved_jobs/data/repositories/saved_job_repository_impl.dart';
 import 'package:job_hub/features/saved_jobs/domain/models/saved_job.dart';
 
 void main() {
   group('SavedJobRepositoryImpl', () {
+    late FakeFirebaseFirestore firestore;
     late SavedJobRepositoryImpl repository;
-    final initialJobs = [
-      SavedJob(
-        id: 'saved_001',
-        userId: 'user_001',
-        jobId: 'job_001',
-        savedAt: DateTime(2026, 11, 20),
-      ),
-      SavedJob(
-        id: 'saved_002',
-        userId: 'user_001',
-        jobId: 'job_002',
-        savedAt: DateTime(2026, 11, 22),
-      ),
-      SavedJob(
-        id: 'saved_003',
-        userId: 'user_002',
-        jobId: 'job_001',
-        savedAt: DateTime(2026, 11, 23),
-      ),
-    ];
+    final savedAt1 = DateTime(2026, 11, 20);
+    final savedAt2 = DateTime(2026, 11, 22);
 
-    setUp(() {
-      repository = SavedJobRepositoryImpl(initialSavedJobs: initialJobs);
+    Future<void> addSavedJob(String userId, String jobId, DateTime savedAt) {
+      final id = '${userId}_$jobId';
+      return firestore.collection('savedJobs').doc(id).set({
+        'id': id,
+        'userId': userId,
+        'jobId': jobId,
+        'savedAt': Timestamp.fromDate(savedAt),
+      });
+    }
+
+    setUp(() async {
+      firestore = FakeFirebaseFirestore();
+      repository = SavedJobRepositoryImpl(firestore: firestore);
+      await addSavedJob('user_001', 'job_001', savedAt1);
+      await addSavedJob('user_001', 'job_002', savedAt2);
+      await addSavedJob('user_002', 'job_001', DateTime(2026, 11, 23));
     });
 
-    test('getSavedJobs returns only records belonging to the requested user', () async {
+    test('retrieves only the requested user jobs in savedAt descending order',
+        () async {
       final user1Jobs = await repository.getSavedJobs('user_001');
-      expect(user1Jobs.length, 2);
-      expect(user1Jobs.every((j) => j.userId == 'user_001'), isTrue);
+      expect(user1Jobs.map((job) => job.jobId), ['job_002', 'job_001']);
+      expect(user1Jobs.first.savedAt, savedAt2);
+      expect(user1Jobs.every((job) => job.userId == 'user_001'), isTrue);
 
       final user2Jobs = await repository.getSavedJobs('user_002');
-      expect(user2Jobs.length, 1);
-      expect(user2Jobs.first.jobId, 'job_001');
-
-      final user3Jobs = await repository.getSavedJobs('user_unknown');
-      expect(user3Jobs, isEmpty);
+      expect(user2Jobs.map((job) => job.jobId), ['job_001']);
+      expect(await repository.getSavedJobs('user_unknown'), isEmpty);
     });
 
-    test('saveJob adds a saved record', () async {
-      final newSavedJob = SavedJob(
-        id: 'saved_004',
-        userId: 'user_001',
-        jobId: 'job_003',
-        savedAt: DateTime.now(),
+    test('saves with deterministic ID, fields and Firestore Timestamp',
+        () async {
+      final savedAt = DateTime(2026, 11, 25, 12);
+      await repository.saveJob(
+        SavedJob(
+          id: 'ignored_id',
+          userId: 'user_001',
+          jobId: 'job_003',
+          savedAt: savedAt,
+        ),
       );
 
-      await repository.saveJob(newSavedJob);
-      final jobs = await repository.getSavedJobs('user_001');
-      expect(jobs.length, 3);
-      expect(jobs.any((j) => j.jobId == 'job_003'), isTrue);
+      final document =
+          await firestore.collection('savedJobs').doc('user_001_job_003').get();
+      expect(document.exists, isTrue);
+      expect(document.data()!['id'], 'user_001_job_003');
+      expect(document.data()!['userId'], 'user_001');
+      expect(document.data()!['jobId'], 'job_003');
+      expect(document.data()!['savedAt'], isA<Timestamp>());
+      expect((document.data()!['savedAt'] as Timestamp).toDate(), savedAt);
     });
 
-    test('Saving the same job twice does not create duplicates', () async {
-      final duplicateJob = SavedJob(
-        id: 'saved_999',
-        userId: 'user_001',
-        jobId: 'job_001',
-        savedAt: DateTime.now(),
+    test('repeated saves do not overwrite or duplicate an existing save',
+        () async {
+      final original =
+          await firestore.collection('savedJobs').doc('user_001_job_001').get();
+      final originalSavedAt = original.data()!['savedAt'];
+
+      await repository.saveJob(
+        SavedJob(
+          id: 'different_id',
+          userId: 'user_001',
+          jobId: 'job_001',
+          savedAt: DateTime(2027),
+        ),
       );
 
-      await repository.saveJob(duplicateJob);
-      final jobs = await repository.getSavedJobs('user_001');
-      expect(jobs.length, 2);
+      final after =
+          await firestore.collection('savedJobs').doc('user_001_job_001').get();
+      expect(after.data()!['savedAt'], originalSavedAt);
+      expect(
+          (await firestore.collection('savedJobs').get()).docs, hasLength(3));
     });
 
-    test('removeSavedJob removes the correct record', () async {
+    test('removing a saved job does not affect another user', () async {
       await repository.removeSavedJob('user_001', 'job_001');
-      final jobs = await repository.getSavedJobs('user_001');
-      expect(jobs.length, 1);
-      expect(jobs.first.jobId, 'job_002');
+
       expect(await repository.isJobSaved('user_001', 'job_001'), isFalse);
-    });
-
-    test('Removing a job for one user does not affect another user\'s records', () async {
-      await repository.removeSavedJob('user_001', 'job_001');
-      final user2Jobs = await repository.getSavedJobs('user_002');
-      expect(user2Jobs.length, 1);
-      expect(user2Jobs.first.jobId, 'job_001');
-    });
-
-    test('isJobSaved returns true for saved jobs', () async {
-      expect(await repository.isJobSaved('user_001', 'job_001'), isTrue);
-      expect(await repository.isJobSaved('user_001', 'job_002'), isTrue);
       expect(await repository.isJobSaved('user_002', 'job_001'), isTrue);
+      expect(await repository.getSavedJobs('user_001'), hasLength(1));
     });
 
-    test('isJobSaved returns false for jobs that are not saved', () async {
-      expect(await repository.isJobSaved('user_001', 'job_999'), isFalse);
+    test('isJobSaved reports saved and unsaved jobs for each user', () async {
+      expect(await repository.isJobSaved('user_001', 'job_001'), isTrue);
+      expect(await repository.isJobSaved('user_001', 'job_missing'), isFalse);
       expect(await repository.isJobSaved('user_002', 'job_002'), isFalse);
-      expect(await repository.isJobSaved('user_unknown', 'job_001'), isFalse);
+    });
+
+    test('empty user IDs return no data and empty collections are safe',
+        () async {
+      expect(await repository.getSavedJobs(''), isEmpty);
+      expect(await repository.isJobSaved('', 'job_001'), isFalse);
+
+      final emptyRepository =
+          SavedJobRepositoryImpl(firestore: FakeFirebaseFirestore());
+      expect(await emptyRepository.getSavedJobs('user_001'), isEmpty);
+      await emptyRepository.removeSavedJob('user_001', 'missing');
     });
   });
 }

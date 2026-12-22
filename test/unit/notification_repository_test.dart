@@ -1,131 +1,160 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/notifications/data/repositories/notification_repository_impl.dart';
 import 'package:job_hub/features/notifications/domain/models/notification.dart';
 
 void main() {
   group('NotificationRepositoryImpl', () {
-    late Notification notification1;
-    late Notification notification2;
-    late Notification notification3;
-    late Notification user2Notification;
+    late FakeFirebaseFirestore firestore;
     late NotificationRepositoryImpl repository;
 
-    setUp(() {
-      notification1 = Notification(
+    Future<void> addNotification({
+      required String id,
+      required String userId,
+      required DateTime createdAt,
+      bool isRead = false,
+    }) {
+      return firestore.collection('notifications').doc(id).set({
+        'id': id,
+        'userId': userId,
+        'title': 'Title $id',
+        'message': 'Message $id',
+        'type': 'application_status',
+        'isRead': isRead,
+        'createdAt': Timestamp.fromDate(createdAt),
+      });
+    }
+
+    setUp(() async {
+      firestore = FakeFirebaseFirestore();
+      repository = NotificationRepositoryImpl(firestore: firestore);
+      await addNotification(
         id: 'n1',
         userId: 'user_001',
-        title: 'Title 1',
-        message: 'Message 1',
-        type: 'application_status',
-        isRead: false,
-        createdAt: DateTime(2026, 11, 20, 10, 0),
+        createdAt: DateTime(2026, 11, 20, 10),
       );
-
-      notification2 = Notification(
+      await addNotification(
         id: 'n2',
         userId: 'user_001',
-        title: 'Title 2',
-        message: 'Message 2',
-        type: 'message',
-        isRead: false,
-        createdAt: DateTime(2026, 11, 21, 10, 0), // Newer
+        createdAt: DateTime(2026, 11, 21, 10),
       );
-
-      notification3 = Notification(
+      await addNotification(
         id: 'n3',
         userId: 'user_001',
-        title: 'Title 3',
-        message: 'Message 3',
-        type: 'job_alert',
+        createdAt: DateTime(2026, 11, 19, 10),
         isRead: true,
-        createdAt: DateTime(2026, 11, 19, 10, 0), // Oldest
       );
-
-      user2Notification = Notification(
+      await addNotification(
         id: 'n4',
         userId: 'user_002',
-        title: 'User 2 Title',
-        message: 'User 2 Message',
-        type: 'system',
-        isRead: false,
-        createdAt: DateTime(2026, 11, 22, 10, 0),
-      );
-
-      repository = NotificationRepositoryImpl(
-        initialNotifications: [
-          notification1,
-          notification2,
-          notification3,
-          user2Notification,
-        ],
+        createdAt: DateTime(2026, 11, 22, 10),
       );
     });
 
-    test('getNotifications returns only notifications for the requested user', () async {
+    test('retrieves only the requested user notifications, newest first',
+        () async {
       final user1Notifications = await repository.getNotifications('user_001');
-      expect(user1Notifications.length, 3);
-      expect(user1Notifications.every((n) => n.userId == 'user_001'), isTrue);
+      expect(user1Notifications.map((notification) => notification.id),
+          ['n2', 'n1', 'n3']);
+      expect(
+        user1Notifications.first.createdAt,
+        DateTime(2026, 11, 21, 10),
+      );
+      expect(
+        user1Notifications.every(
+          (notification) => notification.userId == 'user_001',
+        ),
+        isTrue,
+      );
 
       final user2Notifications = await repository.getNotifications('user_002');
-      expect(user2Notifications.length, 1);
-      expect(user2Notifications.first.id, 'n4');
+      expect(user2Notifications.map((notification) => notification.id), ['n4']);
+      expect(await repository.getNotifications('unknown_user'), isEmpty);
     });
 
-    test('getNotifications returns notifications in chronological order (newest first)', () async {
-      final notifications = await repository.getNotifications('user_001');
-      expect(notifications.length, 3);
-      expect(notifications[0].id, 'n2'); // Nov 21
-      expect(notifications[1].id, 'n1'); // Nov 20
-      expect(notifications[2].id, 'n3'); // Nov 19
+    test('markAsRead updates only the owned notification isRead field',
+        () async {
+      final ref = firestore.collection('notifications').doc('n1');
+      final before = Map<String, dynamic>.from((await ref.get()).data()!);
+
+      await repository.markAsRead('user_001', 'n1');
+
+      final after = Map<String, dynamic>.from((await ref.get()).data()!);
+      before['isRead'] = true;
+      expect(after, before);
+      expect(
+        (await firestore.collection('notifications').doc('n4').get())
+            .data()!['isRead'],
+        isFalse,
+      );
     });
 
-    test('markAsRead changes the selected notification isRead value to true', () async {
-      final initial = await repository.getNotifications('user_001');
-      expect(initial.firstWhere((n) => n.id == 'n1').isRead, isFalse);
+    test('markAsRead cannot update a notification owned by another user',
+        () async {
+      await repository.markAsRead('user_001', 'n4');
 
-      await repository.markAsRead('n1');
-
-      final updated = await repository.getNotifications('user_001');
-      expect(updated.firstWhere((n) => n.id == 'n1').isRead, isTrue);
+      final otherUserNotification =
+          await firestore.collection('notifications').doc('n4').get();
+      expect(otherUserNotification.data()!['isRead'], isFalse);
     });
 
-    test('markAsRead does not modify unrelated notifications', () async {
-      await repository.markAsRead('n1');
-
-      final user1Notifications = await repository.getNotifications('user_001');
-      expect(user1Notifications.firstWhere((n) => n.id == 'n2').isRead, isFalse);
-
-      final user2Notifications = await repository.getNotifications('user_002');
-      expect(user2Notifications.firstWhere((n) => n.id == 'n4').isRead, isFalse);
+    test('markAsRead safely ignores missing notifications', () async {
+      await repository.markAsRead('user_001', 'missing');
+      expect(await repository.getNotifications('user_001'), hasLength(3));
     });
 
-    test('markAllAsRead marks all notifications for requested user as read', () async {
+    test('markAllAsRead updates only unread notifications belonging to user',
+        () async {
+      final alreadyReadBefore =
+          (await firestore.collection('notifications').doc('n3').get()).data()!;
+      final otherUserBefore =
+          (await firestore.collection('notifications').doc('n4').get()).data()!;
+
       await repository.markAllAsRead('user_001');
 
-      final user1Notifications = await repository.getNotifications('user_001');
-      expect(user1Notifications.every((n) => n.isRead), isTrue);
+      expect(
+        (await repository.getNotifications('user_001'))
+            .every((notification) => notification.isRead),
+        isTrue,
+      );
+      expect(
+        (await firestore.collection('notifications').doc('n3').get()).data(),
+        alreadyReadBefore,
+      );
+      expect(
+        (await firestore.collection('notifications').doc('n4').get()).data(),
+        otherUserBefore,
+      );
     });
 
-    test('markAllAsRead does not modify another user notifications', () async {
-      await repository.markAllAsRead('user_001');
-
-      final user2Notifications = await repository.getNotifications('user_002');
-      expect(user2Notifications.first.isRead, isFalse);
+    test('empty collections and empty user IDs are handled safely', () async {
+      final emptyRepository =
+          NotificationRepositoryImpl(firestore: FakeFirebaseFirestore());
+      expect(await emptyRepository.getNotifications('user_001'), isEmpty);
+      expect(await emptyRepository.getNotifications(''), isEmpty);
+      await emptyRepository.markAsRead('user_001', 'missing');
+      await emptyRepository.markAsRead('', 'n1');
+      await emptyRepository.markAllAsRead('user_001');
+      await emptyRepository.markAllAsRead('');
     });
 
-    test('handles empty notification collections gracefully', () async {
-      final emptyRepo = NotificationRepositoryImpl(initialNotifications: []);
-      final result = await emptyRepo.getNotifications('user_001');
-      expect(result, isEmpty);
-
-      // Safe to call operations on empty repo
-      await emptyRepo.markAsRead('non_existent');
-      await emptyRepo.markAllAsRead('user_001');
-    });
-
-    test('returned collection cannot be mutated to alter repository state', () async {
+    test('returns an immutable notification list', () async {
       final notifications = await repository.getNotifications('user_001');
-      expect(() => (notifications as dynamic).add(notification1), throwsUnsupportedError);
+      expect(
+        () => (notifications as dynamic).add(
+          Notification(
+            id: 'other',
+            userId: 'user_001',
+            title: 'Title',
+            message: 'Message',
+            type: 'system',
+            isRead: false,
+            createdAt: DateTime.now(),
+          ),
+        ),
+        throwsUnsupportedError,
+      );
     });
   });
 }

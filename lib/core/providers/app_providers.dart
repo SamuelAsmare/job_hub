@@ -66,8 +66,12 @@ class AppSessionNotifier extends Notifier<AppSessionState> {
     required String userId,
     required UserRole role,
   }) {
+    final normalizedUserId = userId.trim();
+    if (normalizedUserId.isEmpty) {
+      throw ArgumentError.value(userId, 'userId', 'Must not be empty.');
+    }
     state = AppSessionState(
-      userId: userId,
+      userId: normalizedUserId,
       role: role,
       isAuthenticated: role != UserRole.guest,
     );
@@ -79,8 +83,12 @@ class AppSessionNotifier extends Notifier<AppSessionState> {
       signOut();
       return;
     }
+    final userId = state.userId;
+    if (userId == null || userId.trim().isEmpty) {
+      throw StateError('Cannot switch role without an authenticated user ID.');
+    }
     state = AppSessionState(
-      userId: state.userId ?? AppConstants.defaultSampleUserId,
+      userId: userId,
       role: role,
       isAuthenticated: true,
     );
@@ -99,11 +107,15 @@ final appSessionProvider =
 );
 
 /// Canonical active user ID provider shared across features.
-///
-/// Falls back to [AppConstants.defaultSampleUserId] when unauthenticated if a
-/// feature queries sample data, or `null` can be checked via [appSessionProvider].
 final currentUserIdProvider = Provider<String?>((ref) {
-  return ref.watch(appSessionProvider.select((session) => session.userId));
+  return ref.watch(
+    appSessionProvider.select(
+      (session) =>
+          session.isAuthenticated && session.userId?.trim().isNotEmpty == true
+              ? session.userId
+              : null,
+    ),
+  );
 });
 
 /// Canonical active [UserRole] provider for role-aware UI and route guards.

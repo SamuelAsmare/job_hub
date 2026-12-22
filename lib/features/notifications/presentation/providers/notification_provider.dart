@@ -1,7 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/providers/app_providers.dart' as app_providers;
 import '../../data/repositories/notification_repository_impl.dart';
-import '../../data/sample_data/sample_notifications.dart';
 import '../../domain/models/notification.dart';
 import '../../domain/repositories/notification_repository.dart';
 
@@ -9,28 +9,30 @@ final notificationRepositoryProvider = Provider<NotificationRepository>((ref) {
   return NotificationRepositoryImpl();
 });
 
-final currentNotificationUserIdProvider = Provider<String>((ref) {
-  return sampleUserId;
-});
-
 class NotificationsNotifier extends AsyncNotifier<List<Notification>> {
   @override
   Future<List<Notification>> build() async {
+    final userId = ref.watch(app_providers.currentUserIdProvider);
+    if (userId == null) return const [];
+
     final repository = ref.watch(notificationRepositoryProvider);
-    final userId = ref.watch(currentNotificationUserIdProvider);
     return repository.getNotifications(userId);
   }
 
   Future<void> markAsRead(String notificationId) async {
+    final userId = ref.read(app_providers.currentUserIdProvider);
+    if (userId == null) return;
+
     final repository = ref.read(notificationRepositoryProvider);
-    final userId = ref.read(currentNotificationUserIdProvider);
-    await repository.markAsRead(notificationId);
+    await repository.markAsRead(userId, notificationId);
     state = AsyncData(await repository.getNotifications(userId));
   }
 
   Future<void> markAllAsRead() async {
+    final userId = ref.read(app_providers.currentUserIdProvider);
+    if (userId == null) return;
+
     final repository = ref.read(notificationRepositoryProvider);
-    final userId = ref.read(currentNotificationUserIdProvider);
     await repository.markAllAsRead(userId);
     state = AsyncData(await repository.getNotifications(userId));
   }
@@ -39,7 +41,9 @@ class NotificationsNotifier extends AsyncNotifier<List<Notification>> {
     state = const AsyncLoading();
     state = await AsyncValue.guard(() async {
       final repository = ref.read(notificationRepositoryProvider);
-      final userId = ref.read(currentNotificationUserIdProvider);
+      final userId = ref.read(app_providers.currentUserIdProvider);
+      if (userId == null) return const [];
+
       return repository.getNotifications(userId);
     });
   }

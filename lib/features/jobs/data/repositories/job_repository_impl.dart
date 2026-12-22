@@ -2,30 +2,52 @@ import '../../domain/models/job.dart';
 import '../../domain/repositories/job_repository.dart';
 import '../../domain/utils/distance_calculator.dart';
 import '../datasources/job_local_datasource.dart';
+import '../datasources/job_remote_datasource.dart';
 
 class JobRepositoryImpl implements JobRepository {
-  final JobLocalDataSource _dataSource;
+  JobRepositoryImpl({
+    required JobLocalDataSource localDataSource,
+    required JobRemoteDataSource remoteDataSource,
+  })  : _localDataSource = localDataSource,
+        _remoteDataSource = remoteDataSource;
 
-  JobRepositoryImpl(this._dataSource);
+  final JobLocalDataSource _localDataSource;
+  final JobRemoteDataSource _remoteDataSource;
 
   @override
-  Future<List<Job>> getJobs() {
-    return _dataSource.getJobs();
+  Future<List<Job>> getJobs() async {
+    try {
+      final jobs = await _remoteDataSource.getJobs();
+      await _localDataSource.saveJobs(jobs);
+      return jobs;
+    } catch (_) {
+      return _localDataSource.getJobs();
+    }
   }
 
   @override
-  Future<Job?> getJobById(String jobId) {
-    return _dataSource.getJobById(jobId);
+  Future<Job?> getJobById(String jobId) async {
+    try {
+      return await _remoteDataSource.getJobById(jobId);
+    } catch (_) {
+      return await _localDataSource.getJobById(jobId);
+    }
   }
 
   @override
-  Future<List<Job>> searchJobs(String query) {
-    return _dataSource.searchJobs(query);
+  Future<List<Job>> searchJobs(String query) async {
+    try {
+      final jobs = await _remoteDataSource.searchJobs(query);
+      return jobs;
+    } catch (_) {
+      return _localDataSource.searchJobs(query);
+    }
   }
 
   @override
-  Future<List<Job>> getJobsByEmployer(String employerId) {
-    return _dataSource.getJobsByEmployer(employerId);
+  Future<List<Job>> getJobsByEmployer(String employerId) async {
+    await getJobs();
+    return _localDataSource.getJobsByEmployer(employerId);
   }
 
   @override
@@ -34,45 +56,50 @@ class JobRepositoryImpl implements JobRepository {
     required double longitude,
     required double radiusInKm,
   }) async {
-    final jobs = await _dataSource.getJobs();
-
-    final nearbyJobs = jobs.where((job) {
-      if (job.location.toLowerCase().contains('remote')) {
-        return false;
-      }
-
-      if (job.latitude == null || job.longitude == null) {
-        return false;
-      }
-
-      final distance = DistanceCalculator.calculateDistance(
-        startLatitude: latitude,
-        startLongitude: longitude,
-        endLatitude: job.latitude!,
-        endLongitude: job.longitude!,
+    try {
+      final jobs = await _remoteDataSource.getNearbyJobs(
+        latitude: latitude,
+        longitude: longitude,
+        radiusInKm: radiusInKm,
       );
+      return jobs;
+    } catch (_) {
+      final jobs = await _localDataSource.getJobs();
 
-      return distance <= radiusInKm;
-    }).toList();
+      final nearbyJobs = jobs.where((job) {
+        if (job.latitude == null || job.longitude == null) {
+          return false;
+        }
 
-    nearbyJobs.sort((a, b) {
-      final distanceA = DistanceCalculator.calculateDistance(
-        startLatitude: latitude,
-        startLongitude: longitude,
-        endLatitude: a.latitude!,
-        endLongitude: a.longitude!,
-      );
+        final distance = DistanceCalculator.calculateDistance(
+          startLatitude: latitude,
+          startLongitude: longitude,
+          endLatitude: job.latitude!,
+          endLongitude: job.longitude!,
+        );
 
-      final distanceB = DistanceCalculator.calculateDistance(
-        startLatitude: latitude,
-        startLongitude: longitude,
-        endLatitude: b.latitude!,
-        endLongitude: b.longitude!,
-      );
+        return distance <= radiusInKm;
+      }).toList();
 
-      return distanceA.compareTo(distanceB);
-    });
+      nearbyJobs.sort((a, b) {
+        final distanceA = DistanceCalculator.calculateDistance(
+          startLatitude: latitude,
+          startLongitude: longitude,
+          endLatitude: a.latitude!,
+          endLongitude: a.longitude!,
+        );
 
-    return nearbyJobs;
+        final distanceB = DistanceCalculator.calculateDistance(
+          startLatitude: latitude,
+          startLongitude: longitude,
+          endLatitude: b.latitude!,
+          endLongitude: b.longitude!,
+        );
+
+        return distanceA.compareTo(distanceB);
+      });
+
+      return nearbyJobs;
+    }
   }
 }

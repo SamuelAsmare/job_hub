@@ -56,7 +56,14 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen> {
                 error: (error, stackTrace) => Center(
                   child: Text('Could not load nearby jobs: $error'),
                 ),
-                data: (jobs) => _buildMap(position, jobs),
+                data: (jobs) {
+                  if (jobs.isEmpty) {
+                    return const Center(
+                      child: Text('No jobs found nearby.'),
+                    );
+                  }
+                  return _buildMap(position, jobs);
+                },
               ),
             ),
           ],
