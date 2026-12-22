@@ -10,6 +10,7 @@ const { createAuthRouter } = require("./routes/auth.routes");
 const { createProfileRouter } = require("./routes/profile.routes");
 const employersRoutes = require("./routes/employers.routes");
 const jobsRoutes = require("./routes/jobs.routes");
+const applicationsRoutes = require("./routes/applications.routes");
 
 const app = express();
 
@@ -27,10 +28,7 @@ app.use("/auth", createAuthRouter({ authMiddleware, authService }));
 app.use("/profile", createProfileRouter({ authMiddleware, profileService }));
 app.use("/employer", employersRoutes);
 app.use("/jobs", jobsRoutes);
-
-for (const path of ["/applications"]) {
-  app.use(path, express.Router());
-}
+app.use("/applications", applicationsRoutes);
 
 app.use((req, res, next) => {
   next(
