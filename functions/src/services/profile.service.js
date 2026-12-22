@@ -63,7 +63,55 @@ function createProfileService({ firestore, timestamp = () => new Date() }) {
     return profile;
   }
 
-  return { getSeekerProfile, updateSeekerProfile };
+  async function getSeekerProfileByUserId(requester, targetUserId) {
+    if (requester.role === "jobSeeker") {
+      if (requester.uid !== targetUserId) {
+        throw new HttpError(
+          403,
+          "FORBIDDEN",
+          "You do not have permission to view this profile.",
+        );
+      }
+    } else if (requester.role === "employer") {
+      const appSnapshot = await firestore
+        .collection("applications")
+        .where("applicantId", "==", targetUserId)
+        .where("employerId", "==", requester.uid)
+        .get();
+
+      if (appSnapshot.empty) {
+        throw new HttpError(
+          403,
+          "FORBIDDEN",
+          "You can only view profiles of applicants who applied to your jobs.",
+        );
+      }
+    } else {
+      throw new HttpError(
+        403,
+        "FORBIDDEN",
+        "You do not have permission to view this profile.",
+      );
+    }
+
+    const userSnapshot = await firestore
+      .collection("users")
+      .doc(targetUserId)
+      .get();
+
+    if (!userSnapshot.exists) {
+      throw new HttpError(404, "NOT_FOUND", "Job seeker user not found.");
+    }
+
+    const profile = await getSeekerProfile(targetUserId);
+
+    return {
+      user: userSnapshot.data(),
+      profile,
+    };
+  }
+
+  return { getSeekerProfile, getSeekerProfileByUserId, updateSeekerProfile };
 }
 
 module.exports = { createProfileService };

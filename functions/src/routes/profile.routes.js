@@ -15,6 +15,13 @@ function createProfileRouter({ authMiddleware, profileService }) {
     controller.getSeekerProfile,
   );
 
+  router.get(
+    "/seeker/:userId",
+    authMiddleware,
+    requireRole("jobSeeker", "employer"),
+    controller.getSeekerProfileByUserId,
+  );
+
   router.put(
     "/seeker",
     authMiddleware,
