@@ -1,149 +1,442 @@
-# JobHub — Milestone 1 Report
+# JobHub — Milestone 2 Report
+## Data, Backend and Tests
+## 1. Project Overview and Milestone 2 Objectives
 
-## 1. Project Status
+JobHub is a Flutter-based mobile job-search and recruitment platform designed to connect job seekers with employers. The application allows job seekers to discover vacancies, submit applications, save jobs, manage profiles, and communicate with employers. Employers can publish vacancies, manage applications, and review applicants.
 
-JobHub is a Flutter job-search and recruitment application organized using feature-first architecture. Milestone 1 delivers the navigable user interface and sample-backed workflows.
+Milestone 1 established the application's feature-first architecture, user interfaces, navigation, and sample-backed workflows.
 
-Milestone 1 was finalized on the `main` branch after PR #16, authored by `@Melk77`, was merged. The final verified commit was `5247ce0`.
+Milestone 2 extends this foundation by introducing persistent data storage, backend integration, Firebase services, automated testing, and application documentation.
 
-### Completed and Verified
+The main objective is to move the application from primarily in-memory and sample-backed workflows toward functional data-driven workflows.
 
-- `lib/core/` contains application constants, Riverpod providers, GoRouter configuration, themes, and shared widgets.
-- `lib/features/` contains nine feature modules: authentication, jobs, applications, saved_jobs, profile, employer, messaging, notifications, and settings.
-- Feature code is organized into domain, data, and presentation layers where applicable.
-- Welcome, authentication, and role-aware navigation flows are implemented.
-- Job seekers can browse, search, view nearby jobs, save jobs, manage applications, and access profile/CV screens.
-- Employers can access dashboards, post and manage vacancies, and view applicants.
-- Messaging, notifications, and settings screens are implemented.
-- Riverpod, Freezed models, repository interfaces, and in-memory data sources are used.
-- Guest users can browse jobs. Applying and initiating employer conversations require authentication.
-- Final local verification completed successfully:
-  - `flutter test`: 132 tests passed.
-  - `flutter analyze --fatal-infos`: No issues found.
+### Milestone 2 Deliverables
 
-### Not Implemented / Remaining
+The milestone consists of the following requirements:
 
-- REST API integration and durable data storage.
-- Firebase Authentication and cloud persistence.
-- Backend-mediated AI job-description summaries.
-- Production real-time messaging and notifications.
-- Remote profile and CV persistence.
-- Production location-backed job search.
-- Multi-factor authentication and production access controls.
+1. **Local persistence:** Application data must remain available after stopping and restarting the application, using Drift or SharedPreferences as appropriate.
+2. **REST web service:** At least one user story must use a working REST web service through a repository interface.
+3. **Firebase integration:** At least one user story must use Firebase Authentication and Cloud Firestore through a repository interface.
+4. **Authentication:** Applications with user accounts must implement authentication.
+5. **Automated testing:** Repository implementations and main user flows must have automated tests.
+6. **Documentation:** README.md must contain setup instructions that another developer or teaching assistant can follow.
+7. **Release and accessibility preparation:** First-pass RELEASE.md, PRIVACY.md, and ACCESSIBILITY.md checklists must identify completed and outstanding items.
 
-## 2. Implemented Features and User Stories
+---
 
-| User Story                                           | Priority | Milestone 1 Evidence                                             | Remaining Requirement                                    |
-| ---------------------------------------------------- | -------- | ---------------------------------------------------------------- | -------------------------------------------------------- |
-| US1 — Register/login and manage a role-based profile | Must     | Welcome, authentication, role selection, profile and CV screens. | Firebase authentication and persistent profile storage.  |
-| US2 — Search, filter, and find nearby jobs           | Must     | Job home, search, details, nearby map, and sample job data.      | Real job listings and production location search.        |
-| US3 — AI job-description summary                     | Should   | Job details screen exists.                                       | Backend-mediated AI summary integration.                 |
-| US4 — Submit CV and apply                            | Must     | Application form, CV selection, and local application workflow.  | Persistent CV storage and application API.               |
-| US5 — Manage vacancies                               | Must     | Employer dashboard and local vacancy workflows.                  | REST API and persistent vacancy storage.                 |
-| US6 — Review applicants and update status            | Must     | Applicants screen displays applications and applicant details.   | Status-changing controls and real application data.      |
-| US7 — Save jobs and track application updates        | Should   | Saved-jobs and notifications screens use local data.             | Persistent saved jobs and production notifications.      |
-| US8 — Real-time communication                        | Could    | Local chat and in-memory conversation workflows.                 | Authenticated real-time delivery and persistent storage. |
+## 2. Milestone 2 Implementation Plan
 
-Implemented screens do not by themselves establish that external services or production integrations are complete.
+The project follows the five parts specified in the course announcement.
 
-## 3. Implemented Feature and Route Inventory
+### Part 1 — Planning and Data Source Allocation
 
-| Area           | Implemented Screens / Routes                                                                                                                   | Current Scope                                |
-| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------- |
-| Authentication | `/welcome`, `/auth`                                                                                                                            | Local sample authentication.                 |
-| Job Seeker     | `/seeker`, `/jobs/search`, `/jobs/nearby-map`, `/jobs/:jobId`, `/jobs/:jobId/apply`, `/applications`, `/saved-jobs`, `/profile`, `/profile/cv` | Sample-backed job and application workflows. |
-| Employer       | `/employer`, `/employer/post-vacancy`, `/employer/vacancies/:vacancyId`, `/employer/vacancies/:vacancyId/applicants`                           | Local vacancy and applicant workflows.       |
-| Messaging      | `/messages`, `/messages/:conversationId`, `/jobs/:jobId/message`                                                                               | In-memory messaging.                         |
-| Notifications  | `/notifications`                                                                                                                               | Local notification data and state.           |
-| Settings       | `/settings`                                                                                                                                    | Theme and settings UI.                       |
+The first part establishes which data source supports each user story, defines repository interfaces, and assigns ownership to team members.
 
-## 4. Team Contributions and GitHub Record
+#### 2.1 User Story and Data Source Mapping
 
-### Team Members
+| User Story | Feature | Data Source | Purpose |
+|---|---|---|---|
+| US1 — Register/login and manage a role-based profile | Authentication and Profile | Firebase | Authentication and cloud-backed user profiles. |
+| US2 — Search, filter, and find nearby jobs | Job Discovery | REST API | Retrieve job listings and search results. |
+| US3 — AI job-description summary | Job Details | REST API | Retrieve backend-generated job summaries, if included in the implemented scope. |
+| US4 — Submit CV and apply | Applications | REST API / Local | Submit applications remotely and maintain relevant local application state. |
+| US5 — Manage vacancies | Employer | REST API | Create, retrieve, update, and manage vacancies. |
+| US6 — Review applicants and update status | Employer / Applications | REST API | Retrieve applicants and update application statuses. |
+| US7 — Save jobs and track application updates | Saved Jobs / Notifications | Local / Firebase | Persist saved jobs and relevant user-specific data. |
+| US8 — Real-time communication | Messaging | Firebase | Store and retrieve user conversations and messages, if implemented. |
+| Application preferences | Settings | SharedPreferences | Persist theme and other lightweight preferences. |
 
-| Contributor     | GitHub Account    |
-| --------------- | ----------------- |
-| Melkamu Tsegaye | `@Melk77`         |
-| Samuel Asmare   | `@SamuelAsmare`   |
-| Natnael Tigistu | `@NatnaelTigistu` |
-| Yadelew Zemene  | `@Yadelew-zemene` |
+The table represents the planned allocation of data sources. Actual implementation must be verified against the corresponding repository classes and working screens.
 
-### Implementation Contributions
+#### 2.2 Repository Interfaces
 
-| Contributor                         | Contributions                                                                                                                                                                                                                             |
-| ----------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Melkamu Tsegaye (`@Melk77`)         | PR #4 — feature-first restructuring; PR #9 — messaging UI and local chat; PR #10 — application workflow; PR #16 — UI improvements, including color updates and removal of unnecessary widgets; job discovery/search and integration work. |
-| Samuel Asmare (`@SamuelAsmare`)     | PR #8 — core app entry, Riverpod, and routing.                                                                                                                                                                                            |
-| Natnael Tigistu (`@NatnaelTigistu`) | PR #5 — settings; PR #6 — saved jobs; PR #7 — notifications; PR #15 — Milestone 1 finalization.                                                                                                                                           |
-| Yadelew Zemene (`@Yadelew-zemene`)  | PR #11 — shared user model; PR #12 — authentication; PR #13 — job-seeker profile/CV; PR #14 — employer vacancy management.                                                                                                                |
+Each feature that manages data uses a repository interface to separate business logic from the underlying data source.
 
-### Merged PR Inventory and Review Record
+| Feature | Repository Interface | Example Methods |
+|---|---|---|
+| Authentication | `AuthRepository` | `signIn()`, `signUp()`, `signOut()`, `currentUser()` |
+| User Profile | `UserRepository` | `getProfile()`, `updateProfile()` |
+| Job Discovery | `JobRepository` | `getJobs()`, `getJobById()`, `searchJobs()` |
+| Applications | `ApplicationRepository` | `applyForJob()`, `getApplications()`, `updateApplicationStatus()` |
+| Saved Jobs | `SavedJobsRepository` | `getSavedJobs()`, `saveJob()`, `removeSavedJob()` |
+| Employer Vacancies | `VacancyRepository` | `getVacancies()`, `createVacancy()`, `updateVacancy()`, `deleteVacancy()` |
+| Messaging | `MessageRepository` | `getConversations()`, `getMessages()`, `sendMessage()` |
+| Settings | `SettingsRepository` | `getThemeMode()`, `saveThemeMode()` |
 
-|                                                     PR | Title                                                                | Author            | Merged By         | Reviewed By       |
-| -----------------------------------------------------: | -------------------------------------------------------------------- | ----------------- | ----------------- | ----------------- |
-|   [#4](https://github.com/SamuelAsmare/job_hub/pull/4) | Refactor: organize project into feature-first architecture           | `@Melk77`         | `@Melk77`         | `@Melk77`         |
-|   [#5](https://github.com/SamuelAsmare/job_hub/pull/5) | Feature/settings                                                     | `@NatnaelTigistu` | `@SamuelAsmare`   | `@NatnaelTigistu` |
-|   [#6](https://github.com/SamuelAsmare/job_hub/pull/6) | Feature/saved jobs                                                   | `@NatnaelTigistu` | `@SamuelAsmare`   | `@NatnaelTigistu` |
-|   [#7](https://github.com/SamuelAsmare/job_hub/pull/7) | Feature/notifications                                                | `@NatnaelTigistu` | `@SamuelAsmare`   | `@NatnaelTigistu` |
-|   [#8](https://github.com/SamuelAsmare/job_hub/pull/8) | Configure app entry point, shared core layer, Riverpod, and GoRouter | `@SamuelAsmare`   | `@SamuelAsmare`   | `@SamuelAsmare`   |
-|   [#9](https://github.com/SamuelAsmare/job_hub/pull/9) | Implement messaging UI and local chat                                | `@Melk77`         | `@Melk77`         | `@Melk77`         |
-| [#10](https://github.com/SamuelAsmare/job_hub/pull/10) | Implement job application workflow                                   | `@Melk77`         | `@Melk77`         | `@Melk77`         |
-| [#11](https://github.com/SamuelAsmare/job_hub/pull/11) | Define shared user model and repository contract                     | `@Yadelew-zemene` | `@Yadelew-zemene` | `@Yadelew-zemene` |
-| [#12](https://github.com/SamuelAsmare/job_hub/pull/12) | Implement authentication feature                                     | `@Yadelew-zemene` | `@SamuelAsmare`   | `@Yadelew-zemene` |
-| [#13](https://github.com/SamuelAsmare/job_hub/pull/13) | Implement job seeker profile and CV screens                          | `@Yadelew-zemene` | `@Yadelew-zemene` | `@Melk77`         |
-| [#14](https://github.com/SamuelAsmare/job_hub/pull/14) | Implement employer vacancy management                                | `@Yadelew-zemene` | `@Yadelew-zemene` | `@Yadelew-zemene` |
-| [#15](https://github.com/SamuelAsmare/job_hub/pull/15) | Finalizing milestone one                                             | `@NatnaelTigistu` | `@Melk77`         | `@Melk77`         |
-| [#16](https://github.com/SamuelAsmare/job_hub/pull/16) | Milestone 1 additional implementation                                | `@Melk77`         | `@Melk77`         | `@NatnaelTigistu` |
+The interfaces define the operations required by the application without exposing whether data is retrieved from local storage, a REST service, or Firebase.
 
-The table records the team's supplied PR authorship, merge, and review information.
+#### 2.3 Team Ownership and Responsibilities
 
-## 5. Marking Rubric and Evidence
+Each team member owns a data-related implementation area and participates in code review.
 
-| Criterion                                       | Maximum | Evidence                                                                     |
-| ----------------------------------------------- | ------: | ---------------------------------------------------------------------------- |
-| Required screens present and navigable          |       3 | Proposal screens and application navigation are implemented.                 |
-| Feature-first architecture and state management |       2 | Feature modules, Riverpod, Freezed, and repository abstractions are present. |
-| Tests and static analysis                       |       1 | 132 passing tests and no analyzer issues.                                    |
-| Repository hygiene / collaboration              |       1 | Feature branches, commits, and merged pull requests.                         |
-| Individual oral assessment                      |       3 | Pending individual assessment.                                               |
+| Team Member | Primary Ownership | Responsibilities |
+|---|---|---|
+| Samuel Asmare | Firebase Authentication and integration | Authentication integration, session handling, repository coordination, and application-wide integration. |
+| Melkamu Tsegaye | Local persistence | Drift/SharedPreferences implementation, local repository integration, and persistence verification. |
+| Yadelew Zemene | REST API | REST client, data transfer objects, model mapping, API error handling, and backend communication. |
+| Natnael Tigistu | Cloud Firestore and testing | Firestore repository implementation, cloud data operations, and testing coordination. |
 
-**No official or final score is claimed.** The individual oral assessment remains subject to evaluation.
+**Collaboration requirement:** Each member authors and reviews Milestone 2 code. Ownership identifies the primary implementation responsibility and does not prevent other members from contributing or reviewing.
 
-## 6. Validation Record
+### Part 2 — Local Persistence
 
-Final verification was performed locally on 2026-11-27 against commit `5247ce0`.
+Local persistence ensures that application data is not lost when the application closes or restarts.
+
+The team uses Drift or SharedPreferences according to the nature of the stored data.
+
+#### 2.4 Persistence Strategy
+
+| Data | Proposed Storage | Reason |
+|---|---|---|
+| Application preferences | SharedPreferences | Lightweight key-value data. |
+| Theme mode | SharedPreferences | Simple user preference. |
+| Saved jobs | Drift | Structured records and persistent retrieval. |
+| Locally maintained application data | Drift | Structured and queryable data. |
+| Other lightweight settings | SharedPreferences | Simple persistent configuration. |
+
+#### 2.5 Repository Integration
+
+Local storage implementations are placed behind repository interfaces.
+
+The presentation layer communicates with repositories rather than accessing SharedPreferences or Drift directly.
+
+The expected flow is:
 
 ```text
-flutter analyze --fatal-infos
-
-Analyzing job_hub...
-No issues found! (ran in 14.7s)
+Flutter Screen
+      |
+      v
+Riverpod Provider
+      |
+      v
+Repository Interface
+      |
+      v
+Local Repository Implementation
+      |
+      v
+SharedPreferences / Drift
 ```
+
+#### 2.6 Persistence Verification
+
+The team verifies persistence using the following procedure:
+
+1. Launch the application.
+2. Save or modify application data.
+3. Close the application completely.
+4. Restart the application.
+5. Retrieve the previously saved data.
+6. Confirm that the data is still available.
+
+Persistence is considered complete only when the saved data survives an application restart.
+
+### Part 3 — REST Web Service Integration
+
+The third part introduces a REST data source for at least one user story.
+
+The REST implementation must use the web service identified in the original project proposal.
+
+#### 2.7 REST Integration Architecture
 
 ```text
-flutter test
-
-00:40 +132: All tests passed!
+Flutter Screen
+      |
+      v
+Riverpod Provider
+      |
+      v
+Repository Interface
+      |
+      v
+REST Repository Implementation
+      |
+      v
+API Client
+      |
+      v
+REST Web Service
 ```
 
-These are local validation results, not GitHub Actions/CI results.
+#### 2.8 REST Implementation Requirements
 
-## 7. Recommended Next Milestone Work
+The REST integration includes:
 
-1. Define the backend/API contract.
-2. Integrate Firebase Authentication and real user identities.
-3. Replace in-memory repositories with persistent/API-backed implementations.
-4. Implement production messaging and notification delivery.
-5. Complete and verify location-backed job search.
-6. Implement AI summaries through the backend.
-7. Add integration tests and repeat security, analyzer, and test checks.
+- A reusable HTTP client.
+- API request and response handling.
+- Data Transfer Objects (DTOs).
+- Mapping between DTOs and domain models.
+- Repository implementation behind an interface.
+- Error handling.
+- Loading and error states in the relevant screens.
 
-## 8. Sources and Verification Notes
+#### 2.9 DTO and Domain Model Mapping
 
-- Project source code under `lib/`.
-- Test files under `test/`.
-- Dependencies declared in `pubspec.yaml`.
-- GitHub pull requests and team-provided contribution/review records.
-- Local Flutter test and analyzer command outputs from 2026-11-27.
+DTOs represent the data structure received from or sent to the REST API.
 
-Where production integrations or external services are incomplete, this report identifies them as remaining work rather than claiming they are implemented.
+Domain models represent the application's internal business data.
+
+The mapping layer converts between these representations.
+
+```text
+REST API Response
+       |
+       v
+      DTO
+       |
+       v
+    Mapping
+       |
+       v
+ Domain Model
+       |
+       v
+ Repository
+       |
+       v
+ Flutter UI
+```
+
+The UI should work with domain models rather than depending directly on API response structures.
+
+#### 2.10 Error and Loading States
+
+The relevant screens must handle:
+
+- Loading: Data is being retrieved.
+- Error: A request fails or the service is unavailable.
+- Empty: The request succeeds but returns no records.
+- Success: Data is retrieved and displayed.
+
+At least one meaningful API error type must be communicated to the user through the relevant screen.
+
+### Part 4 — Firebase Integration
+
+The fourth part introduces Firebase Authentication and Cloud Firestore.
+
+Firebase services must be accessed through repository interfaces.
+
+#### 2.11 Firebase Authentication
+
+Firebase Authentication manages user identity and authentication sessions.
+
+Required workflows include:
+
+- User registration.
+- User login.
+- User logout.
+- Authentication state management.
+- Session restoration.
+- Access to authenticated application features.
+
+The application initializes Firebase before rendering its main widget tree.
+
+```dart
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
+
+  runApp(
+    const ProviderScope(
+      child: JobHubApp(),
+    ),
+  );
+}
+```
+
+The authentication repository provides an abstraction over Firebase Authentication.
+
+#### 2.12 Cloud Firestore
+
+Cloud Firestore provides cloud-based document storage.
+
+It is used for at least one user story that requires Firebase-backed data.
+
+Potential application data includes:
+
+- User profile information.
+- Saved jobs.
+- User-specific application information.
+- Conversations and messages.
+
+The actual Firestore collections and operations must correspond to the implemented application features.
+
+#### 2.13 Firebase Architecture
+
+```text
+Flutter Screen
+      |
+      v
+Riverpod Provider
+      |
+      v
+Repository Interface
+      |
+      v
+Firebase Repository
+      |
+      +-------------------+
+      |                   |
+      v                   v
+Firebase Auth        Cloud Firestore
+      |                   |
+      v                   v
+User Identity       Cloud Documents
+```
+
+Authentication and Firestore access should be separated from presentation logic through their repository contracts.
+
+The relevant screens must also represent loading, error, and empty states.
+
+### Part 5 — Testing, Documentation and Checklists
+
+Testing and documentation are maintained throughout implementation rather than postponed until the end.
+
+#### 2.14 Data-Layer Testing
+
+Each repository implementation requires tests using fake or mock dependencies.
+
+| Component | Testing Objective |
+|---|---|
+| Local repositories | Verify saving, retrieving, updating, and deleting persistent data. |
+| REST repositories | Verify successful responses, DTO mapping, and API error handling. |
+| Authentication repositories | Verify registration, login, logout, and authentication state. |
+| Firestore repositories | Verify document creation, retrieval, updating, and deletion. |
+
+Tests should validate repository behavior without requiring unnecessary connections to production services.
+
+#### 2.15 Main User Flow Testing
+
+Automated tests should cover the main application workflows.
+
+Examples include:
+
+1. User registration and login.
+2. Loading and displaying available jobs.
+3. Searching for jobs.
+4. Saving and retrieving saved jobs.
+5. Submitting an application.
+6. Employer vacancy management.
+7. Retrieving user-specific information.
+8. Handling failed requests and empty results.
+
+The exact test scope should reflect the implemented features.
+
+#### 2.16 Test Execution and Coverage
+
+The team uses:
+
+```bash
+flutter test --coverage
+```
+
+The generated coverage report is used to summarize the tested application code.
+
+The test summary and coverage information must be included in `MILESTONE.md`.
+
+The report should contain actual test execution results, not previously recorded Milestone 1 results.
+
+#### 2.17 README Documentation
+
+The updated `README.md` must provide sufficient instructions for another developer or teaching assistant to set up and run JobHub.
+
+Required documentation includes:
+
+- Project overview.
+- Prerequisites.
+- Flutter and Dart requirements.
+- Dependency installation.
+- Firebase project configuration.
+- REST API configuration.
+- Environment configuration, where applicable.
+- Application execution.
+- Automated testing instructions.
+
+#### 2.18 Release, Privacy and Accessibility Checklists
+
+The team completes the first pass of the three course-provided checklist templates:
+
+| File | Purpose |
+|---|---|
+| `RELEASE.md` | Initial assessment of release readiness. |
+| `PRIVACY.md` | Initial assessment of privacy and data-handling requirements. |
+| `ACCESSIBILITY.md` | Initial assessment of accessibility requirements. |
+
+Each checklist identifies:
+
+- Requirements that currently pass.
+- Requirements that do not yet pass.
+- Outstanding work.
+- Relevant implementation notes.
+
+These are first-pass checklists intended to receive feedback before final submission.
+
+---
+
+## 3. Milestone 2 Mini-Rubric
+
+According to the official course announcement, Milestone 2 is assessed using a 10-point mini-rubric.
+
+| Criterion | Maximum Points | Required Evidence |
+|---|---:|---|
+| Local persistence correct across restarts | 2 | Data remains available after stopping and restarting the application. |
+| REST and Firebase sources each behind an interface; error and loading states handled | 2 | Both remote sources work through repository interfaces, with appropriate UI states. |
+| Data-layer and flow tests passing | 2 | Repository tests and main user-flow tests pass. |
+| README setup steps work on a TA's machine | 1 | Another developer can configure and run the project using the README. |
+| Individual oral check | 3 | Each member demonstrates understanding through tracing, placing, and changing code. |
+| **Total** | **10** | |
+
+
+## 4. Git and Milestone Management
+
+The team follows the instructor's milestone and tagging instructions.
+
+### Milestone 1 Tag Protection
+
+- The `m1` tag must not be moved, deleted, or pushed again.
+- The tagged commit remains the version evaluated for Milestone 1.
+- New work after the `m1` tag contributes to Milestone 2.
+
+### Milestone 2 Development
+
+- Development continues on the `main` branch as instructed.
+- Team members use appropriate feature branches and pull requests to organize collaboration.
+- Changes are reviewed and merged into the main branch.
+- The final Milestone 2 version is tagged `m2`.
+
+The tag should identify the actual completed and verified Milestone 2 commit.
+
+---
+
+## 5. Milestone 2 Verification Checklist
+
+The following checklist summarizes the evidence required before considering the milestone complete.
+
+| Requirement | Verification |
+|---|---|
+| User stories mapped to data sources | Documented in MILESTONE.md |
+| Repository interfaces defined | Interfaces exist for relevant features |
+| Team ownership assigned | Each member has an implementation and review responsibility |
+| Local persistence implemented | Data survives application restarts |
+| REST integration implemented | At least one user story uses the REST service |
+| REST DTO and mapping implemented | DTO-to-domain mapping verified |
+| Firebase Authentication implemented | Authentication workflows verified |
+| Cloud Firestore implemented | At least one user story uses Firestore |
+| Repository abstraction implemented | Both remote data sources are accessed through interfaces |
+| Loading states implemented | Relevant screens handle loading |
+| Error states implemented | Relevant screens communicate failures |
+| Empty states implemented | Relevant screens handle empty results |
+| Data-layer tests implemented | Fake/mock repository tests |
+| Main user-flow tests implemented | Important workflows covered |
+| Test coverage generated | `flutter test --coverage` |
+| README updated | Setup instructions verified |
+| RELEASE.md completed | First-pass checklist |
+| PRIVACY.md completed | First-pass checklist |
+| ACCESSIBILITY.md completed | First-pass checklist |
+| MILESTONE.md updated | Implementation and test summary included |
+| `m2` tag created | Final verified commit tagged |
+
+---
