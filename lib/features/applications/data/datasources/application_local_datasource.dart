@@ -32,12 +32,38 @@ class ApplicationLocalDataSource {
   Future<bool> hasAlreadyApplied(String jobId, String applicantId) async {
     return _applications.any(
       (application) =>
-          application.jobId == jobId &&
-          application.applicantId == applicantId,
+          application.jobId == jobId && application.applicantId == applicantId,
+    );
+  }
+
+  Future<List<Application>> getApplicationsByJob(String jobId) async {
+    return List.unmodifiable(
+      _applications.where((application) => application.jobId == jobId),
     );
   }
 
   Future<void> addApplication(Application application) async {
     _applications.add(application);
+  }
+
+  Future<Application> updateApplicationStatus(
+    String applicationId,
+    ApplicationStatus status, {
+    String? employerFeedback,
+  }) async {
+    final index = _applications
+        .indexWhere((application) => application.id == applicationId);
+    if (index == -1) {
+      throw StateError('Application $applicationId was not found.');
+    }
+
+    final updated = employerFeedback == null
+        ? _applications[index].copyWith(status: status)
+        : _applications[index].copyWith(
+            status: status,
+            employerFeedback: employerFeedback,
+          );
+    _applications[index] = updated;
+    return updated;
   }
 }
