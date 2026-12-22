@@ -47,6 +47,7 @@ class FakeAuthRepository implements auth.AuthRepository {
 
   @override
   Future<auth.User?> getCurrentUser() async => null;
+}
 
 class _FakeJobRepository implements JobRepository {
   @override
@@ -116,9 +117,24 @@ void main() {
       expect(container.read(currentUserIdProvider), isNull);
       expect(container.read(currentUserRoleProvider), UserRole.guest);
 
+      expect(
+        () => container
+            .read(appSessionProvider.notifier)
+            .switchRole(UserRole.employer),
+        throwsStateError,
+      );
+
+      container.read(appSessionProvider.notifier).signIn(
+            userId: 'user_098',
+            role: UserRole.jobSeeker,
+          );
+      expect(container.read(currentUserIdProvider), 'user_098');
+      expect(container.read(currentUserRoleProvider), UserRole.jobSeeker);
+
       container.read(appSessionProvider.notifier).switchRole(UserRole.employer);
       expect(container.read(currentUserRoleProvider), UserRole.employer);
       expect(container.read(appSessionProvider).isAuthenticated, isTrue);
+      expect(container.read(currentUserIdProvider), 'user_098');
 
       container.read(appSessionProvider.notifier).signOut();
       expect(container.read(currentUserRoleProvider), UserRole.guest);
