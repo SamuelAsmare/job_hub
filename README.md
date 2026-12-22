@@ -21,7 +21,7 @@ cp functions/.env.example functions/.env
 ```
 
 - Root `.env.example` documents `API_BASE_URL`, `FIREBASE_PROJECT_ID`, `FIREBASE_API_KEY`, `FIREBASE_AUTH_DOMAIN`, and emulator host variables.
-- `functions/.env.example` documents `FIREBASE_PROJECT_ID`, `FIRESTORE_EMULATOR_HOST=127.0.0.1:8080`, `FIREBASE_AUTH_EMULATOR_HOST=127.0.0.1:9099`, and `NODE_ENV=development`.
+- `functions/.env.example` documents `NODE_ENV=development` (Firebase Emulator injects `GCLOUD_PROJECT`, `FIRESTORE_EMULATOR_HOST`, and `FIREBASE_AUTH_EMULATOR_HOST` automatically; avoid `FIREBASE_*` keys in `functions/.env`).
 
 ### 3. Install Dependencies
 ```bash
@@ -44,7 +44,7 @@ cd test/firestore_rules && npm install && cd ../..
 
 Start the emulators from the repository root:
 ```bash
-firebase emulators:start
+npx firebase-tools emulators:start --project jobhub-smny
 ```
 
 Run the Flutter app pointing to the backend URL via `--dart-define=API_BASE_URL=...`:
