@@ -18,11 +18,17 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
 
   @override
   Future<Application?> getApplicationById(String id) {
+    if (_remoteDataSource != null) {
+      return _remoteDataSource.getApplicationById(id);
+    }
     return _dataSource.getApplicationById(id);
   }
 
   @override
   Future<List<Application>> getApplicationsByApplicant(String applicantId) {
+    if (_remoteDataSource != null) {
+      return _remoteDataSource.getMyApplications();
+    }
     return _dataSource.getApplicationsByApplicant(applicantId);
   }
 
@@ -36,6 +42,12 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
 
   @override
   Future<bool> hasAlreadyApplied(String jobId, String applicantId) {
+    if (_remoteDataSource != null) {
+      return _remoteDataSource.getMyApplications().then(
+            (items) => items
+                .any((a) => a.jobId == jobId && a.applicantId == applicantId),
+          );
+    }
     return _dataSource.hasAlreadyApplied(jobId, applicantId);
   }
 

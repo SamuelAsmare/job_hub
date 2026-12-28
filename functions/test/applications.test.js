@@ -148,6 +148,7 @@ describe('Applications backend API', () => {
     const stored = mockDb.get('applications', 'job_1_seeker_1');
     assert.equal(stored.jobTitle, 'Flutter Developer');
     assert.equal(mockDb.get('notifications', 'application_job_1_seeker_1_submitted').userId, 'emp_1');
+    assert.equal(mockDb.get('notifications', 'application_job_1_seeker_1_submitted_seeker').userId, 'seeker_1');
   });
 
   it('returns 409 for duplicate applications', async () => {

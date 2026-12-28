@@ -3,7 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../domain/models/notification.dart';
 import '../../domain/repositories/notification_repository.dart';
 
-class NotificationRepositoryImpl implements NotificationRepository {
+class NotificationRepositoryImpl implements NotificationRepository, LiveNotificationRepository {
   NotificationRepositoryImpl({FirebaseFirestore? firestore})
       : _firestore = firestore ?? FirebaseFirestore.instance;
 
@@ -15,19 +15,28 @@ class NotificationRepositoryImpl implements NotificationRepository {
       _firestore.collection(_collectionName);
 
   @override
+  Stream<List<Notification>> watchNotifications(String userId) {
+    if (userId.trim().isEmpty) return Stream.value(const []);
+    return _notifications
+        .where('userId', isEqualTo: userId)
+        .snapshots()
+        .map((snapshot) {
+      final items = snapshot.docs.map(_notificationFromDocument).toList();
+      items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return items;
+    });
+  }
+
+  @override
   Future<List<Notification>> getNotifications(String userId) async {
     if (userId.trim().isEmpty) return const [];
 
-    final snapshot = await _notifications
-        .where('userId', isEqualTo: userId)
-        .orderBy('createdAt', descending: true)
-        .get();
+    final snapshot =
+        await _notifications.where('userId', isEqualTo: userId).get();
 
-    return List<Notification>.unmodifiable(
-      snapshot.docs
-          .where((document) => document.data()['userId'] == userId)
-          .map(_notificationFromDocument),
-    );
+    final items = snapshot.docs.map(_notificationFromDocument).toList();
+    items.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return List<Notification>.unmodifiable(items);
   }
 
   @override

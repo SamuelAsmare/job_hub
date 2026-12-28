@@ -52,6 +52,7 @@ class _StartConversationScreenState
       final currentUser = ref.read(currentUserProvider);
       final conversation =
           await ref.read(messageActionsProvider).getOrCreateConversation(
+                jobId: widget.jobId,
                 currentUserId: currentUserId,
                 currentUserName: currentUser?.fullName ?? 'Job Seeker',
                 otherUserId: job.employerId,
@@ -83,7 +84,7 @@ class _StartConversationScreenState
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      'Could not start conversation: $_error',
+                      'Messaging is available after the employer enables it for your application.\n$_error',
                       textAlign: TextAlign.center,
                     ),
                     const SizedBox(height: 16),

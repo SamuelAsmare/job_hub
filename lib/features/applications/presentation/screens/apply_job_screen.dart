@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../domain/models/application.dart';
@@ -192,7 +193,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
 
       final router = GoRouter.maybeOf(context);
       if (router != null) {
-        if (router.canPop()) router.pop(true);
+        router.go(RouteNames.myApplications);
       } else {
         Navigator.of(context).pop(true);
       }

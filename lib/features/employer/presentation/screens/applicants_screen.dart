@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/router/route_names.dart';
+import '../../../../core/providers/api_client_provider.dart';
 import '../../../applications/presentation/providers/application_provider.dart';
 import '../../../applications/domain/models/application.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
@@ -103,6 +104,27 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
     }
   }
 
+  Future<void> _setMessaging(Application application, bool enabled) async {
+    try {
+      await ref.read(apiClientProvider).patch<Object?>(
+        'messages/applications/${Uri.encodeComponent(application.id)}/permission',
+        body: {'enabled': enabled},
+      );
+      if (!mounted) return;
+      await _loadApplicants();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(enabled ? 'Messaging enabled' : 'Messaging disabled'),
+      ));
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+            content: Text('Could not update messaging permission: $error')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final applications = _applications;
@@ -161,7 +183,7 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                           return const Padding(
                             padding: EdgeInsets.only(bottom: 12),
                             child: Text(
-                                'Select an applicant to review, accept or reject.'),
+                                'Select an applicant to review their status or messaging permission.'),
                           );
                         }
                         final application = applications[index - 1];
@@ -219,9 +241,9 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                         Text(
                                             'Status: ${application.status.name}'),
                                         const SizedBox(height: 12),
-                                        const Text(
-                                          'Open Messages to view conversations.',
-                                        ),
+                                        Text(application.messagingEnabled
+                                            ? 'Messaging is enabled for this applicant.'
+                                            : 'Messaging is closed until you enable it.'),
                                       ],
                                     ),
                                   ),
@@ -234,9 +256,32 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                     TextButton(
                                       onPressed: () {
                                         Navigator.pop(dialogContext);
-                                        context.push(RouteNames.messages);
+                                        _setMessaging(application,
+                                            !application.messagingEnabled);
                                       },
-                                      child: const Text('Messages'),
+                                      child: Text(application.messagingEnabled
+                                          ? 'Disable messaging'
+                                          : 'Enable messaging'),
+                                    ),
+                                    if (application.messagingEnabled)
+                                      TextButton(
+                                        onPressed: () {
+                                          Navigator.pop(dialogContext);
+                                          context.push(RouteNames.chatPath(
+                                              application.id));
+                                        },
+                                        child: const Text('Open chat'),
+                                      ),
+                                    TextButton(
+                                      onPressed: application.status ==
+                                              ApplicationStatus.pending
+                                          ? null
+                                          : () {
+                                              Navigator.pop(dialogContext);
+                                              _updateStatus(application,
+                                                  ApplicationStatus.pending);
+                                            },
+                                      child: const Text('Pending'),
                                     ),
                                     TextButton(
                                       onPressed: application.status ==

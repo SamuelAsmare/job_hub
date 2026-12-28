@@ -23,6 +23,7 @@ function serializeApplication(doc) {
     coverLetter: data.coverLetter,
     appliedAt: toIsoString(data.appliedAt),
     status: data.status || 'pending',
+    messagingEnabled: data.messagingEnabled === true,
     aiReview: data.aiReview ?? null,
     employerFeedback: data.employerFeedback ?? null,
     updatedAt: toIsoString(data.updatedAt),
@@ -124,6 +125,13 @@ function createApplicationsService({
       { merge: true },
     );
 
+    const seekerNotification = firestore.collection('notifications')
+      .doc(`application_${applicationRef.id}_submitted_seeker`);
+    await seekerNotification.set({
+      id: seekerNotification.id, userId: uid, title: 'Application submitted',
+      message: `Your application for ${job.title} was submitted.`,
+      type: 'application_status', isRead: false, createdAt: now,
+    }, { merge: true });
     return serializeApplication(created);
   }
 

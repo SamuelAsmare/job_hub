@@ -8,6 +8,9 @@ const ALLOWED_EMPLOYMENT_TYPES = [
   'Remote',
 ];
 
+const EXPERIENCE_LEVELS = ['Entry-level', 'Mid-level', 'Senior', 'Internship'];
+const WORK_MODES = ['On-site', 'Hybrid', 'Remote'];
+
 const ALLOWED_JOB_STATUSES = ['open', 'closed'];
 
 function isNonEmptyString(value) {
@@ -110,7 +113,12 @@ function validateCreateVacancy(body) {
   if (!isNullableString(body.salary)) {
     errors.salary = 'salary must be a string or null.';
   }
-  if (body.deadline !== undefined && body.deadline !== null && !isValidIsoDate(body.deadline)) {
+  if (!EXPERIENCE_LEVELS.includes(body.experienceLevel)) errors.experienceLevel = 'Invalid experience level.';
+  if (!WORK_MODES.includes(body.workMode)) errors.workMode = 'Invalid work mode.';
+  if (!Array.isArray(body.skills) || !body.skills.length || !body.skills.every(isNonEmptyString)) {
+    errors.skills = 'At least one skill is required.';
+  }
+  if (!isValidIsoDate(body.deadline) || Date.parse(body.deadline) <= Date.now()) {
     errors.deadline = 'deadline must be a valid ISO 8601 date string or null.';
   }
   if (!isNullableNumber(body.latitude)) {
@@ -133,6 +141,9 @@ function validateCreateVacancy(body) {
     location: body.location.trim(),
     description: body.description.trim(),
     requirements: body.requirements.map((item) => item.trim()),
+    experienceLevel: body.experienceLevel,
+    workMode: body.workMode,
+    skills: body.skills.map((skill) => skill.trim()),
     employmentType: body.employmentType,
     salary: body.salary != null ? body.salary.trim() || null : null,
     deadline: body.deadline ?? null,
@@ -154,6 +165,9 @@ function validateUpdateVacancy(body) {
     'description',
     'requirements',
     'employmentType',
+    'experienceLevel',
+    'workMode',
+    'skills',
     'salary',
     'deadline',
     'latitude',
@@ -226,6 +240,19 @@ function validateUpdateVacancy(body) {
       updates.employmentType = body.employmentType;
     }
   }
+  if (body.experienceLevel !== undefined) {
+    if (!EXPERIENCE_LEVELS.includes(body.experienceLevel)) errors.experienceLevel = 'Invalid experience level.';
+    else updates.experienceLevel = body.experienceLevel;
+  }
+  if (body.workMode !== undefined) {
+    if (!WORK_MODES.includes(body.workMode)) errors.workMode = 'Invalid work mode.';
+    else updates.workMode = body.workMode;
+  }
+  if (body.skills !== undefined) {
+    if (!Array.isArray(body.skills) || !body.skills.length || !body.skills.every(isNonEmptyString)) {
+      errors.skills = 'At least one skill is required.';
+    } else updates.skills = body.skills.map((skill) => skill.trim());
+  }
   if (body.salary !== undefined) {
     if (!isNullableString(body.salary)) {
       errors.salary = 'salary must be a string or null.';
@@ -234,7 +261,7 @@ function validateUpdateVacancy(body) {
     }
   }
   if (body.deadline !== undefined) {
-    if (body.deadline !== null && !isValidIsoDate(body.deadline)) {
+    if (!isValidIsoDate(body.deadline) || Date.parse(body.deadline) <= Date.now()) {
       errors.deadline = 'deadline must be a valid ISO 8601 date string or null.';
     } else {
       updates.deadline = body.deadline;

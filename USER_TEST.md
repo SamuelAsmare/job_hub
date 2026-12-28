@@ -45,5 +45,5 @@ were clear, and the received application was easy to find.
 
 | Problem observed | Change made | Verification |
 | --- | --- | --- |
-| Accept and Reject were hard to find. | Added labeled actions to the application review dialog and guidance on opening it. | Automated accept/reject tests passed; tester retest pending. |
-| The tester could not find how to enable messaging. | Added a Messages link in the review dialog. Employer permission controls require the messaging integration. | Link is displayed in the dialog test; permission flow and tester retest pending. |
+| Accept and Reject were hard to find.               | Added Accept, Reject and Pending actions to the application review dialog.                          | Automated accept/reject tests passed; tester retest pending.                     |
+| The tester could not find how to enable messaging. | Added an employer control to enable or disable messaging for each application. Chat is available only after permission is granted. | Backend permission tests and app tests cover the flow; employer tester retest pending. |

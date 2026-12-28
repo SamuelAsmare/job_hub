@@ -7,6 +7,23 @@ class ApplicationRemoteDataSource {
 
   final ApiClient _apiClient;
 
+  Future<List<Application>> getMyApplications() async {
+    final response = await _apiClient.get<List<Application>>(
+      'applications/me',
+      decode: _decodeApplicationList,
+    );
+    return response.data;
+  }
+
+  Future<Application> getApplicationById(String id) async {
+    final response = await _apiClient.get<Application>(
+      'applications/${Uri.encodeComponent(id)}',
+      decode: (json) =>
+          ApplicationMapper.fromJson(Map<String, dynamic>.from(json as Map)),
+    );
+    return response.data;
+  }
+
   Future<List<Application>> getApplicationsByJob(String jobId) async {
     final response = await _apiClient.get<List<Application>>(
       'applications/job/${Uri.encodeComponent(jobId)}',

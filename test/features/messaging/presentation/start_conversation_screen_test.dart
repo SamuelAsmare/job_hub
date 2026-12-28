@@ -1,75 +1,65 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:job_hub/core/providers/app_providers.dart' as app_providers;
-import 'package:job_hub/core/router/app_router.dart';
+import 'package:go_router/go_router.dart';
 import 'package:job_hub/core/router/route_names.dart';
-import 'package:job_hub/features/authentication/domain/models/user.dart';
-import 'package:job_hub/features/authentication/presentation/providers/auth_provider.dart';
-import 'package:job_hub/features/jobs/domain/models/job.dart';
-import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
-import 'package:job_hub/features/messaging/data/datasources/message_local_datasource.dart';
-import 'package:job_hub/features/messaging/presentation/providers/message_provider.dart';
+import 'package:job_hub/features/applications/domain/models/application.dart';
+import 'package:job_hub/features/applications/presentation/providers/application_provider.dart';
+import 'package:job_hub/features/applications/presentation/screens/my_applications_screen.dart';
 
 void main() {
-  testWidgets('starts a job conversation and sends the first message',
+  testWidgets(
+      'messaging opens from an application only after employer permission',
       (tester) async {
-    final job = Job(
-      id: 'job_001',
-      title: 'Flutter Developer',
-      companyName: 'TechCorp',
-      location: 'Remote',
-      description: 'Build Flutter apps.',
-      requirements: const ['Flutter'],
-      employmentType: 'Full-time',
-      postedAt: DateTime(2026, 11, 27),
-      employerId: 'employer_001',
+    final application = Application(
+      id: 'job_seeker',
+      jobId: 'job',
+      jobTitle: 'Developer',
+      companyName: 'Acme',
+      applicantId: 'seeker',
+      employerId: 'employer',
+      cvReference: 'cv.pdf',
+      cvFileName: 'cv.pdf',
+      coverLetter: 'Hello',
+      appliedAt: DateTime(2026),
+      status: ApplicationStatus.pending,
     );
-    final dataSource = MessageLocalDataSource();
-    final router = createAppRouter(
-      readSession: () => const app_providers.AppSessionState(
-        userId: 'seeker_001',
-        role: app_providers.UserRole.jobSeeker,
-        isAuthenticated: true,
-      ),
-      initialLocation: RouteNames.jobDetailsPath(job.id),
+    final router = GoRouter(
+      initialLocation: RouteNames.myApplications,
+      routes: [
+        GoRoute(
+            path: RouteNames.myApplications,
+            builder: (_, __) =>
+                const MyApplicationsScreen(applicantId: 'seeker')),
+        GoRoute(
+            path: RouteNames.chat,
+            builder: (_, state) => Scaffold(
+                body: Text('Chat ${state.pathParameters['conversationId']}'))),
+      ],
     );
-
-    await tester.pumpWidget(
-      ProviderScope(
-        overrides: [
-          app_providers.currentUserIdProvider.overrideWithValue('seeker_001'),
-          currentUserProvider.overrideWithValue(
-            const User(
-              id: 'seeker_001',
-              fullName: 'Job Seeker',
-              email: 'seeker@example.com',
-              role: UserRole.jobSeeker,
-            ),
-          ),
-          jobByIdProvider(job.id).overrideWith((ref) async => job),
-          messageLocalDataSourceProvider.overrideWithValue(dataSource),
-        ],
-        child: MaterialApp.router(routerConfig: router),
-      ),
-    );
+    addTearDown(router.dispose);
+    var enabled = false;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        applicationsByApplicantProvider('seeker').overrideWith((ref) async {
+          return [application.copyWith(messagingEnabled: enabled)];
+        }),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ));
     await tester.pumpAndSettle();
-
-    expect(find.text('Job Details'), findsOneWidget);
-    await tester.tap(find.text('Message'));
+    expect(find.text('Message employer'), findsNothing);
+    expect(find.text('Messaging opens when the employer enables it.'),
+        findsOneWidget);
+    final container = ProviderScope.containerOf(
+        tester.element(find.byType(MyApplicationsScreen)));
+    enabled = true;
+    container.invalidate(applicationsByApplicantProvider('seeker'));
     await tester.pumpAndSettle();
-
-    expect(find.text('TechCorp'), findsOneWidget);
-    expect(find.text('Start your conversation.'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextField), 'Hello about the job.');
-    await tester.tap(find.byIcon(Icons.send));
+    expect(find.text('Message employer'), findsOneWidget);
+    await tester.ensureVisible(find.text('Message employer'));
+    await tester.tap(find.text('Message employer'));
     await tester.pumpAndSettle();
-
-    expect(find.text('Hello about the job.'), findsOneWidget);
-    await tester.tap(find.byIcon(Icons.arrow_back));
-    await tester.pumpAndSettle();
-
-    expect(find.text('Job Details'), findsOneWidget);
+    expect(find.text('Chat job_seeker'), findsOneWidget);
   });
 }

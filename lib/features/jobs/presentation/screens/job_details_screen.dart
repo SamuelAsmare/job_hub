@@ -71,13 +71,6 @@ class JobDetailsScreen extends ConsumerWidget {
                     spacing: 12,
                     overflowSpacing: 8,
                     children: [
-                      OutlinedButton.icon(
-                        onPressed: () => context.push(
-                          RouteNames.startConversationPath(job.id),
-                        ),
-                        icon: const Icon(Icons.chat_bubble_outline),
-                        label: const Text('Message'),
-                      ),
                       FilledButton.icon(
                         onPressed: () =>
                             context.push(RouteNames.applyJobPath(job.id)),
@@ -151,6 +144,13 @@ class JobDetailsScreen extends ConsumerWidget {
                   'Employment Type',
                   job.employmentType,
                 ),
+                _buildInfoRow(context, Icons.school_outlined,
+                    'Experience Level', job.experienceLevel),
+                _buildInfoRow(
+                    context, Icons.work_outline, 'Work Mode', job.workMode),
+                if (job.skills.isNotEmpty)
+                  _buildInfoRow(
+                      context, Icons.code, 'Skills', job.skills.join(', ')),
                 if (job.salary != null)
                   _buildInfoRow(
                     context,
