@@ -109,5 +109,42 @@ void main() {
       expect(await emptyRepository.getSavedJobs('user_001'), isEmpty);
       await emptyRepository.removeSavedJob('user_001', 'missing');
     });
+
+    test('failure paths: rejects invalid document IDs containing / or empty',
+        () async {
+      await expectLater(
+        () => repository.saveJob(
+          SavedJob(
+            id: 'ignored',
+            userId: 'user/001',
+            jobId: 'job_001',
+            savedAt: DateTime(2026, 11, 25),
+          ),
+        ),
+        throwsArgumentError,
+      );
+
+      await expectLater(
+        () => repository.saveJob(
+          SavedJob(
+            id: 'ignored',
+            userId: '   ',
+            jobId: 'job_001',
+            savedAt: DateTime(2026, 11, 25),
+          ),
+        ),
+        throwsArgumentError,
+      );
+
+      await expectLater(
+        () => repository.removeSavedJob('user_001', 'job/001'),
+        throwsArgumentError,
+      );
+
+      await expectLater(
+        () => repository.isJobSaved('user/001', 'job_001'),
+        throwsArgumentError,
+      );
+    });
   });
 }

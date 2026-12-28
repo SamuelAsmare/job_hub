@@ -85,5 +85,17 @@ void main() {
       expect(user2?.themeMode, 'dark');
       expect(user2?.userId, 'user_002');
     });
+
+    test('getSettings failure path: throws FormatException on corrupted stored JSON',
+        () async {
+      SharedPreferences.setMockInitialValues({
+        'jobhub.settings.user_001': '{not-valid-json',
+      });
+
+      await expectLater(
+        () => repository.getSettings('user_001'),
+        throwsA(isA<FormatException>()),
+      );
+    });
   });
 }
