@@ -1,7 +1,8 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/datasources/message_local_datasource.dart';
-import '../../data/repositories/message_repository_impl.dart';
+import '../../data/repositories/message_remote_repository.dart';
+import '../../../../core/providers/api_client_provider.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/message.dart';
 import '../../domain/repositories/message_repository.dart';
@@ -12,24 +13,23 @@ final messageLocalDataSourceProvider = Provider<MessageLocalDataSource>((ref) {
 });
 
 final messageRepositoryProvider = Provider<MessageRepository>((ref) {
-  final dataSource = ref.watch(messageLocalDataSourceProvider);
-  return MessageRepositoryImpl(dataSource);
+  return MessageRemoteRepository(ref.watch(apiClientProvider));
 });
 
-final conversationsProvider =
-    FutureProvider.family<List<Conversation>, String>((ref, userId) {
+final conversationsProvider = FutureProvider.autoDispose
+    .family<List<Conversation>, String>((ref, userId) {
   final repository = ref.watch(messageRepositoryProvider);
   return repository.getConversations(userId);
 });
 
-final conversationMessagesProvider =
-    FutureProvider.family<List<Message>, String>((ref, conversationId) {
+final conversationMessagesProvider = FutureProvider.autoDispose
+    .family<List<Message>, String>((ref, conversationId) {
   final repository = ref.watch(messageRepositoryProvider);
   return repository.getMessages(conversationId);
 });
 
 final unreadMessageCountProvider =
-    FutureProvider.family<int, String>((ref, userId) {
+    FutureProvider.autoDispose.family<int, String>((ref, userId) {
   final repository = ref.watch(messageRepositoryProvider);
   return repository.getUnreadMessageCount(userId);
 });
@@ -45,12 +45,14 @@ class MessageActions {
   final MessageRepository _repository;
 
   Future<Conversation> getOrCreateConversation({
+    String? jobId,
     required String currentUserId,
     required String currentUserName,
     required String otherUserId,
     required String otherUserName,
   }) {
     return _repository.getOrCreateConversation(
+      jobId: jobId,
       currentUserId: currentUserId,
       currentUserName: currentUserName,
       otherUserId: otherUserId,

@@ -13,6 +13,8 @@ const jobsRoutes = require("./routes/jobs.routes");
 const { createJobSummaryRouter } = require("./routes/job_summary.routes");
 const applicationsRoutes = require("./routes/applications.routes");
 
+const { createMessagesRouter } = require("./routes/messages.routes");
+
 const app = express();
 
 app.use(cors());
@@ -31,6 +33,7 @@ app.use("/employer", employersRoutes);
 app.use("/jobs", createJobSummaryRouter());
 app.use("/jobs", jobsRoutes);
 app.use("/applications", applicationsRoutes);
+app.use("/messages", createMessagesRouter());
 
 app.use((req, res, next) => {
   next(

@@ -30,6 +30,7 @@ abstract class Application with _$Application {
     required String companyName,
     required String applicantId,
     @Default('') String employerId,
+    @Default(false) bool messagingEnabled,
     required String cvReference,
     required String cvFileName,
     required String coverLetter,
