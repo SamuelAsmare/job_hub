@@ -73,6 +73,31 @@ Application application(
     );
 
 void main() {
+  for (final decision in [
+    ApplicationStatus.accepted,
+    ApplicationStatus.rejected
+  ]) {
+    testWidgets('review dialog can mark an application ${decision.name}',
+        (tester) async {
+      final repository =
+          FakeApplicationRepository(applications: [application()]);
+      await tester.pumpWidget(ProviderScope(
+        overrides: [
+          applicationRepositoryProvider.overrideWithValue(repository)
+        ],
+        child: const MaterialApp(home: ApplicantsScreen(vacancyId: 'job_1')),
+      ));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('seeker_1'));
+      await tester.pumpAndSettle();
+      expect(find.text('Messages'), findsOneWidget);
+      await tester.tap(find
+          .text(decision == ApplicationStatus.accepted ? 'Accept' : 'Reject'));
+      await tester.pumpAndSettle();
+      expect(repository.updatedStatus, decision);
+    });
+  }
+
   testWidgets('shows empty state when there are no applicants', (tester) async {
     final repository = FakeApplicationRepository(applications: const []);
 

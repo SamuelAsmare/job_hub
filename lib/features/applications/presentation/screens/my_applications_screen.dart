@@ -1,3 +1,5 @@
+import 'package:job_hub/core/widgets/data_load_error.dart';
+import 'package:job_hub/core/widgets/scrollable_center.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -26,27 +28,14 @@ class MyApplicationsScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(),
         ),
-        error: (error, stackTrace) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 48),
-              const SizedBox(height: 12),
-              const Text('Could not load your applications.'),
-              TextButton(
-                onPressed: () {
-                  ref.invalidate(
-                    applicationsByApplicantProvider(applicantId),
-                  );
-                },
-                child: const Text('Try again'),
-              ),
-            ],
-          ),
+        error: (error, stackTrace) => DataLoadError(
+          error: error,
+          onRetry: () =>
+              ref.invalidate(applicationsByApplicantProvider(applicantId)),
         ),
         data: (applications) {
           if (applications.isEmpty) {
-            return const Center(
+            return const ScrollableCenter(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [

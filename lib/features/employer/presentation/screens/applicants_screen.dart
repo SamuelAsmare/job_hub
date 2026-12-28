@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../applications/presentation/providers/application_provider.dart';
 import '../../../applications/domain/models/application.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
@@ -153,9 +155,16 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                     )
                   : ListView.builder(
                       padding: const EdgeInsets.all(16),
-                      itemCount: applications.length,
+                      itemCount: applications.length + 1,
                       itemBuilder: (context, index) {
-                        final application = applications[index];
+                        if (index == 0) {
+                          return const Padding(
+                            padding: EdgeInsets.only(bottom: 12),
+                            child: Text(
+                                'Select an applicant to review, accept or reject.'),
+                          );
+                        }
+                        final application = applications[index - 1];
                         final applicantName =
                             _applicantNames[application.applicantId] ??
                                 application.applicantId;
@@ -209,6 +218,10 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                         const SizedBox(height: 12),
                                         Text(
                                             'Status: ${application.status.name}'),
+                                        const SizedBox(height: 12),
+                                        const Text(
+                                          'Open Messages to view conversations.',
+                                        ),
                                       ],
                                     ),
                                   ),
@@ -217,6 +230,35 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                       onPressed: () =>
                                           Navigator.pop(dialogContext),
                                       child: const Text('Close'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () {
+                                        Navigator.pop(dialogContext);
+                                        context.push(RouteNames.messages);
+                                      },
+                                      child: const Text('Messages'),
+                                    ),
+                                    TextButton(
+                                      onPressed: application.status ==
+                                              ApplicationStatus.rejected
+                                          ? null
+                                          : () {
+                                              Navigator.pop(dialogContext);
+                                              _updateStatus(application,
+                                                  ApplicationStatus.rejected);
+                                            },
+                                      child: const Text('Reject'),
+                                    ),
+                                    FilledButton(
+                                      onPressed: application.status ==
+                                              ApplicationStatus.accepted
+                                          ? null
+                                          : () {
+                                              Navigator.pop(dialogContext);
+                                              _updateStatus(application,
+                                                  ApplicationStatus.accepted);
+                                            },
+                                      child: const Text('Accept'),
                                     ),
                                   ],
                                 ),

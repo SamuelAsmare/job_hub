@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/app_providers.dart' as core_providers;
 import '../../../../core/router/route_names.dart';
+import '../../../../core/widgets/data_load_error.dart';
 import '../../../saved_jobs/domain/models/saved_job.dart';
 import '../../../saved_jobs/presentation/providers/saved_job_provider.dart';
 import '../providers/job_provider.dart';
@@ -64,7 +65,11 @@ class JobDetailsScreen extends ConsumerWidget {
             : SafeArea(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 8, 16, 12),
-                  child: Row(
+                  child: OverflowBar(
+                    alignment: MainAxisAlignment.end,
+                    overflowAlignment: OverflowBarAlignment.end,
+                    spacing: 12,
+                    overflowSpacing: 8,
                     children: [
                       OutlinedButton.icon(
                         onPressed: () => context.push(
@@ -73,14 +78,11 @@ class JobDetailsScreen extends ConsumerWidget {
                         icon: const Icon(Icons.chat_bubble_outline),
                         label: const Text('Message'),
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () =>
-                              context.push(RouteNames.applyJobPath(job.id)),
-                          icon: const Icon(Icons.send_outlined),
-                          label: const Text('Apply Now'),
-                        ),
+                      FilledButton.icon(
+                        onPressed: () =>
+                            context.push(RouteNames.applyJobPath(job.id)),
+                        icon: const Icon(Icons.send_outlined),
+                        label: const Text('Apply Now'),
                       ),
                     ],
                   ),
@@ -92,8 +94,9 @@ class JobDetailsScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(),
         ),
-        error: (error, stackTrace) => Center(
-          child: Text('Could not load job details: $error'),
+        error: (error, stackTrace) => DataLoadError(
+          error: error,
+          onRetry: () => ref.invalidate(jobByIdProvider(jobId)),
         ),
         data: (job) {
           if (job == null) {
@@ -223,11 +226,14 @@ class JobDetailsScreen extends ConsumerWidget {
         children: [
           Icon(icon, size: 20),
           const SizedBox(width: 12),
-          Text(
-            '$label: ',
-            style: const TextStyle(fontWeight: FontWeight.bold),
+          Expanded(
+            child: Text.rich(TextSpan(children: [
+              TextSpan(
+                  text: '$label: ',
+                  style: const TextStyle(fontWeight: FontWeight.bold)),
+              TextSpan(text: value),
+            ])),
           ),
-          Expanded(child: Text(value)),
         ],
       ),
     );

@@ -1,37 +1,60 @@
 import 'package:geolocator/geolocator.dart';
 
-class LocationService {
-  /// Gets the user's current device location.
-  Future<Position> getCurrentLocation() async {
-    // 1. Check whether device location services are enabled.
-    final serviceEnabled = await Geolocator.isLocationServiceEnabled();
+enum LocationFailureKind { denied, deniedForever, serviceDisabled, unavailable }
 
-    if (!serviceEnabled) {
-      throw Exception('Location services are disabled. Please enable GPS.');
-    }
+class LocationFailure implements Exception {
+  const LocationFailure(this.kind);
+  final LocationFailureKind kind;
 
-    // 2. Check the current location permission.
-    LocationPermission permission = await Geolocator.checkPermission();
+  @override
+  String toString() => switch (kind) {
+        LocationFailureKind.denied => 'Location permission was denied.',
+        LocationFailureKind.deniedForever => 'Location permission is blocked.',
+        LocationFailureKind.serviceDisabled =>
+          'Location services are disabled.',
+        LocationFailureKind.unavailable => 'Your location is unavailable.',
+      };
+}
 
-    // 3. Request permission if it has not been granted.
-    if (permission == LocationPermission.denied) {
-      permission = await Geolocator.requestPermission();
-    }
-
-    // 4. Handle denied permission.
-    if (permission == LocationPermission.denied) {
-      throw Exception('Location permission was denied.');
-    }
-
-    // 5. Handle permanently denied permission.
-    if (permission == LocationPermission.deniedForever) {
-      throw Exception(
-        'Location permission is permanently denied. '
-        'Please enable it in your device settings.',
+/// Wraps device APIs so permission outcomes can be tested without GPS.
+class LocationPlatform {
+  Future<bool> servicesEnabled() => Geolocator.isLocationServiceEnabled();
+  Future<LocationPermission> checkPermission() => Geolocator.checkPermission();
+  Future<LocationPermission> requestPermission() =>
+      Geolocator.requestPermission();
+  Future<Position> position() => Geolocator.getCurrentPosition(
+        locationSettings:
+            const LocationSettings(timeLimit: Duration(seconds: 20)),
       );
-    }
+  Future<bool> openAppSettings() => Geolocator.openAppSettings();
+  Future<bool> openLocationSettings() => Geolocator.openLocationSettings();
+}
 
-    // 6. Get the current device position.
-    return Geolocator.getCurrentPosition();
+class LocationService {
+  LocationService({LocationPlatform? platform})
+      : platform = platform ?? LocationPlatform();
+
+  final LocationPlatform platform;
+
+  Future<Position> getCurrentLocation() async {
+    if (!await platform.servicesEnabled()) {
+      throw const LocationFailure(LocationFailureKind.serviceDisabled);
+    }
+    var permission = await platform.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await platform.requestPermission();
+    }
+    if (permission == LocationPermission.deniedForever) {
+      throw const LocationFailure(LocationFailureKind.deniedForever);
+    }
+    if (permission != LocationPermission.whileInUse &&
+        permission != LocationPermission.always) {
+      throw const LocationFailure(LocationFailureKind.denied);
+    }
+    try {
+      return await platform.position();
+    } catch (_) {
+      throw const LocationFailure(LocationFailureKind.unavailable);
+    }
   }
 }
