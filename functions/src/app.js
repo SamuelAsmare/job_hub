@@ -16,6 +16,7 @@ const applicationsRoutes = require("./routes/applications.routes");
 const app = express();
 
 app.use(cors());
+app.use("/applications/resume-review", express.json({ limit: "3mb" }));
 app.use(express.json());
 
 app.get("/health", (req, res) => {

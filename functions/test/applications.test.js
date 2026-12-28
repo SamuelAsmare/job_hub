@@ -170,6 +170,21 @@ describe('Applications backend API', () => {
     assert.equal(closed.status, 409);
   });
 
+  it('rejects applications after the deadline and allows future deadlines', async () => {
+    const job = { title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' };
+    mockDb.seed('jobs', 'expired', { ...job, deadline: new Date(Date.now() - 60000).toISOString() });
+    mockDb.seed('jobs', 'future', { ...job, deadline: { toDate: () => new Date(Date.now() + 60000) } });
+    const payload = { cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' };
+    const expired = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
+      .send({ ...payload, jobId: 'expired' });
+    assert.equal(expired.status, 409);
+    assert.equal(expired.body.error.code, 'DEADLINE_PASSED');
+    assert.equal(mockDb.get('applications', 'expired_seeker_1'), null);
+    const future = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
+      .send({ ...payload, jobId: 'future' });
+    assert.equal(future.status, 201);
+  });
+
   it('enforces roles and cross-user/cross-employer authorization', async () => {
     mockDb.seed('jobs', 'job_1', { id: 'job_1', title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' });
     mockDb.seed('applications', 'job_1_seeker_1', {

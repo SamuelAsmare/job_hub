@@ -45,6 +45,15 @@ function createApplicationsService({
       throw new HttpError(409, 'CONFLICT', 'This job is not open for applications.');
     }
 
+    if (job.deadline != null) {
+      const deadline = typeof job.deadline.toDate === 'function'
+        ? job.deadline.toDate()
+        : new Date(job.deadline);
+      if (Number.isFinite(deadline.getTime()) && deadline.getTime() <= Date.now()) {
+        throw new HttpError(409, 'DEADLINE_PASSED', 'The application deadline has passed.');
+      }
+    }
+
     const applicationRef = firestore
       .collection('applications')
       .doc(`${payload.jobId}_${uid}`);

@@ -33,6 +33,7 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
   String _employmentType = 'Full-time';
   double? _latitude;
   double? _longitude;
+  DateTime? _deadline;
   bool _isSaving = false;
   bool _initialized = false;
 
@@ -61,6 +62,7 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     _employmentType = job.employmentType;
     _latitude = job.latitude;
     _longitude = job.longitude;
+    _deadline = job.deadline?.toLocal();
     _initialized = true;
   }
 
@@ -118,7 +120,7 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
             ? null
             : _salaryController.text.trim(),
         postedAt: existing?.postedAt ?? DateTime.now(),
-        deadline: existing?.deadline,
+        deadline: _deadline,
         employerId: employerId,
         latitude: _latitude,
         longitude: _longitude,
@@ -219,6 +221,34 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     setState(() {
       _latitude = selectedLocation.latitude;
       _longitude = selectedLocation.longitude;
+    });
+  }
+
+  Future<void> _selectDeadline() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final lastDate = DateTime(today.year + 10, 12, 31);
+    final existingDate =
+        _deadline == null ? null : DateUtils.dateOnly(_deadline!);
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: existingDate != null &&
+              !existingDate.isBefore(today) &&
+              !existingDate.isAfter(lastDate)
+          ? existingDate
+          : today,
+      firstDate: today,
+      lastDate: lastDate,
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _deadline = DateTime(
+        selected.year,
+        selected.month,
+        selected.day,
+        23,
+        59,
+        59,
+      );
     });
   }
 
@@ -362,6 +392,28 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
             _field(
                 _salaryController, 'Salary in ETB (optional, e.g. 30,000 Birr)',
                 required: false),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isSaving ? null : _selectDeadline,
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(_deadline == null
+                        ? 'Set application deadline (optional)'
+                        : 'Deadline: ${MaterialLocalizations.of(context).formatMediumDate(_deadline!)}'),
+                  ),
+                ),
+                if (_deadline != null)
+                  IconButton(
+                    tooltip: 'Remove deadline',
+                    onPressed: _isSaving
+                        ? null
+                        : () => setState(() => _deadline = null),
+                    icon: const Icon(Icons.clear),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 16),
             _field(
               _descriptionController,
               'Job Description',

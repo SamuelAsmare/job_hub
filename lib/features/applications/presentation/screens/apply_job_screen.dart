@@ -6,7 +6,9 @@ import 'package:go_router/go_router.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../domain/models/application.dart';
-import '../../domain/services/offline_resume_checker.dart';
+import '../../../../core/providers/api_client_provider.dart';
+import '../../data/datasources/resume_review_remote_data_source.dart';
+import '../widgets/resume_review_dialog.dart';
 import '../providers/application_provider.dart';
 
 class ApplyJobScreen extends ConsumerStatefulWidget {
@@ -75,28 +77,48 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
     }
   }
 
-  Future<void> _openOfflineResumeReview() async {
-    setState(() {
-      _isRequestingAiReview = true;
-    });
+  Future<void> _reviewResume() async {
+    final selected = _selectedCv;
+    final source = ResumeReviewRemoteDataSource(ref.read(apiClientProvider));
+    String limit(String value, int max) =>
+        value.length > max ? value.substring(0, max) : value;
 
-    final completed = await showDialog<bool>(
-      context: context,
-      builder: (_) => const _OfflineResumeReviewDialog(),
-    );
-
-    if (!mounted) return;
-
-    setState(() {
-      _isRequestingAiReview = false;
-    });
-
-    if (completed == true) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Offline resume checklist completed.'),
+    setState(() => _isRequestingAiReview = true);
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ResumeReviewDialog(
+          fileName: selected?.name,
+          onReview: (text) async {
+            List<int>? bytes;
+            String? type;
+            if (text == null && selected != null) {
+              const maxBytes = 2 * 1024 * 1024;
+              final size = selected.lengthSync() ?? await selected.length();
+              if (size == null) {
+                throw const FormatException('File could not be read.');
+              }
+              if (size > maxBytes) {
+                throw const FormatException('File exceeds 2 MB.');
+              }
+              type = selected.extension?.toLowerCase();
+              bytes = await selected.readAsBytes();
+              if (bytes.length > maxBytes) {
+                throw const FormatException('File exceeds 2 MB.');
+              }
+            }
+            return source.reviewResume(
+              resumeText: text,
+              documentBytes: bytes,
+              documentType: type,
+              jobTitle: limit(widget.job.title, 180),
+              jobDescription: limit(widget.job.description, 5000),
+            );
+          },
         ),
       );
+    } finally {
+      if (mounted) setState(() => _isRequestingAiReview = false);
     }
   }
 
@@ -266,23 +288,16 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              Text(
-                'Offline Resume Checklist (No API)',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Paste your resume text for a basic checklist that runs on this '
-                'device. This is not generative AI, and the selected file is '
-                'not read or uploaded for this check.',
-              ),
-              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: _isSubmitting || _isRequestingAiReview
                     ? null
-                    : _openOfflineResumeReview,
+                    : _reviewResume,
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Check resume text'),
+                label: const Text('AI resume review'),
+              ),
+              Text(
+                'Get feedback on your selected CV (up to 2 MB), or paste resume text.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 24),
               Text(
@@ -326,125 +341,6 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
           ),
         ),
       ),
-    );
-  }
-}
-
-class _OfflineResumeReviewDialog extends StatefulWidget {
-  const _OfflineResumeReviewDialog();
-
-  @override
-  State<_OfflineResumeReviewDialog> createState() =>
-      _OfflineResumeReviewDialogState();
-}
-
-class _OfflineResumeReviewDialogState
-    extends State<_OfflineResumeReviewDialog> {
-  final _resumeController = TextEditingController();
-  final _checker = const OfflineResumeChecker();
-  List<ResumeReviewFinding>? _findings;
-  String? _errorMessage;
-
-  @override
-  void dispose() {
-    _resumeController.dispose();
-    super.dispose();
-  }
-
-  void _review() {
-    if (_resumeController.text.trim().isEmpty) {
-      setState(() {
-        _errorMessage = 'Paste your resume text to run the checklist.';
-        _findings = null;
-      });
-      return;
-    }
-
-    setState(() {
-      _errorMessage = null;
-      _findings = _checker.review(_resumeController.text);
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final findings = _findings;
-    return AlertDialog(
-      title: const Text('Offline Resume Checklist'),
-      content: SizedBox(
-        width: 440,
-        child: SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'Paste resume text below. It is checked on this device with '
-                'simple rules; no AI model, API, or network request is used.',
-              ),
-              const SizedBox(height: 12),
-              TextField(
-                controller: _resumeController,
-                minLines: 5,
-                maxLines: 9,
-                decoration: const InputDecoration(
-                  labelText: 'Resume text',
-                  hintText: 'Paste the text from your resume here',
-                  border: OutlineInputBorder(),
-                  alignLabelWithHint: true,
-                ),
-              ),
-              if (_errorMessage != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  _errorMessage!,
-                  style: TextStyle(color: Theme.of(context).colorScheme.error),
-                ),
-              ],
-              if (findings != null) ...[
-                const SizedBox(height: 16),
-                Text(
-                  '${findings.where((finding) => finding.passed).length} of '
-                  '${findings.length} checklist items found.',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                ...findings.map(
-                  (finding) => ListTile(
-                    contentPadding: EdgeInsets.zero,
-                    leading: Icon(
-                      finding.passed
-                          ? Icons.check_circle_outline
-                          : Icons.info_outline,
-                      color: finding.passed
-                          ? Theme.of(context).colorScheme.primary
-                          : Theme.of(context).colorScheme.tertiary,
-                    ),
-                    title: Text(finding.title),
-                    subtitle: finding.passed ? null : Text(finding.suggestion),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(context, findings != null),
-          child: Text(findings == null ? 'Close' : 'Done'),
-        ),
-        if (findings == null)
-          FilledButton(
-            onPressed: _review,
-            child: const Text('Run checklist'),
-          )
-        else
-          FilledButton(
-            onPressed: _review,
-            child: const Text('Check again'),
-          ),
-      ],
     );
   }
 }
