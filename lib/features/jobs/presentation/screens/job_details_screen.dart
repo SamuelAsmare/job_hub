@@ -8,6 +8,7 @@ import '../../../../core/router/route_names.dart';
 import '../../../saved_jobs/domain/models/saved_job.dart';
 import '../../../saved_jobs/presentation/providers/saved_job_provider.dart';
 import '../providers/job_provider.dart';
+import '../widgets/ai_summary_card.dart';
 
 class JobDetailsScreen extends ConsumerWidget {
   const JobDetailsScreen({
@@ -177,6 +178,8 @@ class JobDetailsScreen extends ConsumerWidget {
                   job.description,
                   style: Theme.of(context).textTheme.bodyLarge,
                 ),
+                const SizedBox(height: 24),
+                AiSummaryCard(job: job),
                 const SizedBox(height: 24),
                 Text(
                   'Requirements',
