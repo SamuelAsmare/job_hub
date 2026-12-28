@@ -15,141 +15,19 @@ class JobSeekerProfileScreen extends ConsumerWidget {
     WidgetRef ref,
     JobSeekerProfile profile,
   ) async {
-    final phoneController = TextEditingController(
-      text: profile.phone ?? '',
-    );
-    final bioController = TextEditingController(
-      text: profile.bio ?? '',
-    );
-    final skillsController = TextEditingController(
-      text: profile.skills.join(', '),
-    );
-    final educationController = TextEditingController(
-      text: profile.education.join('\n'),
-    );
-    final experienceController = TextEditingController(
-      text: profile.experience.join('\n'),
-    );
-
-    String? errorMessage;
-
-    await showDialog<void>(
+    final saved = await showDialog<bool>(
       context: context,
-      builder: (dialogContext) {
-        return StatefulBuilder(
-          builder: (context, setDialogState) {
-            return AlertDialog(
-              title: const Text('Edit Profile'),
-              content: SingleChildScrollView(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    _ProfileInput(
-                      controller: phoneController,
-                      label: 'Phone number',
-                    ),
-                    _ProfileInput(
-                      controller: bioController,
-                      label: 'Bio',
-                      maxLines: 3,
-                    ),
-                    _ProfileInput(
-                      controller: skillsController,
-                      label: 'Skills',
-                      hint: 'Separate skills with commas',
-                      maxLines: 2,
-                    ),
-                    _ProfileInput(
-                      controller: educationController,
-                      label: 'Education',
-                      hint: 'Enter each qualification on a new line',
-                      maxLines: 3,
-                    ),
-                    _ProfileInput(
-                      controller: experienceController,
-                      label: 'Experience',
-                      hint: 'Enter each experience on a new line',
-                      maxLines: 3,
-                    ),
-                    if (errorMessage != null) ...[
-                      const SizedBox(height: 8),
-                      Text(
-                        errorMessage!,
-                        style: TextStyle(
-                          color: Theme.of(context).colorScheme.error,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(dialogContext),
-                  child: const Text('Cancel'),
-                ),
-                FilledButton(
-                  onPressed: () async {
-                    setDialogState(() => errorMessage = null);
-
-                    try {
-                      final updatedProfile = profile.copyWith(
-                        phone: phoneController.text.trim().isEmpty
-                            ? null
-                            : phoneController.text.trim(),
-                        bio: bioController.text.trim().isEmpty
-                            ? null
-                            : bioController.text.trim(),
-                        skills: skillsController.text
-                            .split(',')
-                            .map((item) => item.trim())
-                            .where((item) => item.isNotEmpty)
-                            .toList(),
-                        education: educationController.text
-                            .split('\n')
-                            .map((item) => item.trim())
-                            .where((item) => item.isNotEmpty)
-                            .toList(),
-                        experience: experienceController.text
-                            .split('\n')
-                            .map((item) => item.trim())
-                            .where((item) => item.isNotEmpty)
-                            .toList(),
-                      );
-
-                      await ref.read(updateProfileProvider)(updatedProfile);
-
-                      if (dialogContext.mounted) {
-                        Navigator.pop(dialogContext);
-                      }
-
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(
-                            content: Text('Profile updated successfully.'),
-                          ),
-                        );
-                      }
-                    } catch (_) {
-                      setDialogState(() {
-                        errorMessage = 'Unable to update profile. Try again.';
-                      });
-                    }
-                  },
-                  child: const Text('Save Changes'),
-                ),
-              ],
-            );
-          },
-        );
-      },
+      builder: (_) => _EditProfileDialog(
+        profile: profile,
+        onSave: ref.read(updateProfileProvider),
+      ),
     );
 
-    phoneController.dispose();
-    bioController.dispose();
-    skillsController.dispose();
-    educationController.dispose();
-    experienceController.dispose();
+    if (saved == true && context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated successfully.')),
+      );
+    }
   }
 
   @override
@@ -284,6 +162,164 @@ class JobSeekerProfileScreen extends ConsumerWidget {
           );
         },
       ),
+    );
+  }
+}
+
+class _EditProfileDialog extends StatefulWidget {
+  const _EditProfileDialog({
+    required this.profile,
+    required this.onSave,
+  });
+
+  final JobSeekerProfile profile;
+  final Future<void> Function(JobSeekerProfile) onSave;
+
+  @override
+  State<_EditProfileDialog> createState() => _EditProfileDialogState();
+}
+
+class _EditProfileDialogState extends State<_EditProfileDialog> {
+  late final TextEditingController _phoneController;
+  late final TextEditingController _bioController;
+  late final TextEditingController _skillsController;
+  late final TextEditingController _educationController;
+  late final TextEditingController _experienceController;
+  String? _errorMessage;
+  bool _isSaving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _phoneController = TextEditingController(
+      text: widget.profile.phone ?? '',
+    );
+    _bioController = TextEditingController(
+      text: widget.profile.bio ?? '',
+    );
+    _skillsController = TextEditingController(
+      text: widget.profile.skills.join(', '),
+    );
+    _educationController = TextEditingController(
+      text: widget.profile.education.join('\n'),
+    );
+    _experienceController = TextEditingController(
+      text: widget.profile.experience.join('\n'),
+    );
+  }
+
+  @override
+  void dispose() {
+    _phoneController.dispose();
+    _bioController.dispose();
+    _skillsController.dispose();
+    _educationController.dispose();
+    _experienceController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _errorMessage = null;
+      _isSaving = true;
+    });
+
+    final updatedProfile = widget.profile.copyWith(
+      phone: _phoneController.text.trim().isEmpty
+          ? null
+          : _phoneController.text.trim(),
+      bio: _bioController.text.trim().isEmpty
+          ? null
+          : _bioController.text.trim(),
+      skills: _skillsController.text
+          .split(',')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(),
+      education: _educationController.text
+          .split('\n')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(),
+      experience: _experienceController.text
+          .split('\n')
+          .map((item) => item.trim())
+          .where((item) => item.isNotEmpty)
+          .toList(),
+    );
+
+    try {
+      await widget.onSave(updatedProfile);
+      if (mounted) {
+        Navigator.pop(context, true);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _errorMessage = 'Unable to update profile. Try again.';
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Text('Edit Profile'),
+      content: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _ProfileInput(
+              controller: _phoneController,
+              label: 'Phone number',
+            ),
+            _ProfileInput(
+              controller: _bioController,
+              label: 'Bio',
+              maxLines: 3,
+            ),
+            _ProfileInput(
+              controller: _skillsController,
+              label: 'Skills',
+              hint: 'Separate skills with commas',
+              maxLines: 2,
+            ),
+            _ProfileInput(
+              controller: _educationController,
+              label: 'Education',
+              hint: 'Enter each qualification on a new line',
+              maxLines: 3,
+            ),
+            _ProfileInput(
+              controller: _experienceController,
+              label: 'Experience',
+              hint: 'Enter each experience on a new line',
+              maxLines: 3,
+            ),
+            if (_errorMessage != null) ...[
+              const SizedBox(height: 8),
+              Text(
+                _errorMessage!,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.error,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _isSaving ? null : () => Navigator.pop(context),
+          child: const Text('Cancel'),
+        ),
+        FilledButton(
+          onPressed: _isSaving ? null : _save,
+          child: const Text('Save Changes'),
+        ),
+      ],
     );
   }
 }

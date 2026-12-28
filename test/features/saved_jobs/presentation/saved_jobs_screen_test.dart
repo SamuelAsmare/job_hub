@@ -2,25 +2,59 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:job_hub/features/saved_jobs/data/repositories/saved_job_repository_impl.dart';
+import 'package:job_hub/core/providers/app_providers.dart' as app_providers;
 import 'package:job_hub/features/saved_jobs/domain/models/saved_job.dart';
+import 'package:job_hub/features/saved_jobs/domain/repositories/saved_job_repository.dart';
 import 'package:job_hub/features/saved_jobs/presentation/providers/saved_job_provider.dart';
 import 'package:job_hub/features/saved_jobs/presentation/screens/saved_jobs_screen.dart';
 import 'package:job_hub/features/saved_jobs/presentation/widgets/saved_job_card.dart';
 import 'package:job_hub/core/theme/app_theme.dart';
 
+class InMemorySavedJobRepository implements SavedJobRepository {
+  InMemorySavedJobRepository({List<SavedJob> initialJobs = const []})
+      : _savedJobs = List.of(initialJobs);
+
+  final List<SavedJob> _savedJobs;
+
+  @override
+  Future<List<SavedJob>> getSavedJobs(String userId) async =>
+      _savedJobs.where((savedJob) => savedJob.userId == userId).toList()
+        ..sort((a, b) => b.savedAt.compareTo(a.savedAt));
+
+  @override
+  Future<void> saveJob(SavedJob savedJob) async {
+    if (!_savedJobs.any(
+      (item) => item.userId == savedJob.userId && item.jobId == savedJob.jobId,
+    )) {
+      _savedJobs.add(savedJob);
+    }
+  }
+
+  @override
+  Future<void> removeSavedJob(String userId, String jobId) async {
+    _savedJobs.removeWhere(
+      (savedJob) => savedJob.userId == userId && savedJob.jobId == jobId,
+    );
+  }
+
+  @override
+  Future<bool> isJobSaved(String userId, String jobId) async => _savedJobs.any(
+        (savedJob) => savedJob.userId == userId && savedJob.jobId == jobId,
+      );
+}
+
 void main() {
   Widget buildTestableWidget({
     List<SavedJob>? initialJobs,
-    SavedJobRepositoryImpl? repository,
+    SavedJobRepository? repository,
   }) {
     final repo = repository ??
-        SavedJobRepositoryImpl(initialSavedJobs: initialJobs ?? []);
+        InMemorySavedJobRepository(initialJobs: initialJobs ?? []);
 
     return ProviderScope(
       overrides: [
         savedJobRepositoryProvider.overrideWithValue(repo),
-        currentUserIdProvider.overrideWithValue('user_001'),
+        app_providers.currentUserIdProvider.overrideWithValue('user_001'),
       ],
       child: const MaterialApp(
         home: SavedJobsScreen(),
@@ -45,9 +79,9 @@ void main() {
         ProviderScope(
           overrides: [
             savedJobRepositoryProvider.overrideWithValue(
-              SavedJobRepositoryImpl(initialSavedJobs: []),
+              InMemorySavedJobRepository(),
             ),
-            currentUserIdProvider.overrideWithValue('user_001'),
+            app_providers.currentUserIdProvider.overrideWithValue('user_001'),
           ],
           child: MaterialApp(
             theme: AppTheme.lightTheme,

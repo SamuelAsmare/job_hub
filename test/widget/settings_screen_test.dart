@@ -5,8 +5,11 @@ import 'package:job_hub/features/settings/data/repositories/settings_repository_
 import 'package:job_hub/features/settings/domain/models/app_settings.dart';
 import 'package:job_hub/features/settings/presentation/providers/settings_provider.dart';
 import 'package:job_hub/features/settings/presentation/screens/settings_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   Widget createTestWidget({
     required SettingsRepositoryImpl repository,
     String userId = 'user_001',
@@ -23,7 +26,8 @@ void main() {
   }
 
   group('SettingsScreen Widget Tests', () {
-    testWidgets('renders screen title and initial settings correctly', (tester) async {
+    testWidgets('renders screen title and initial settings correctly',
+        (tester) async {
       final repository = SettingsRepositoryImpl(
         initialData: {
           'user_001': const AppSettings(
@@ -46,7 +50,7 @@ void main() {
       expect(find.text('Email Notifications'), findsOneWidget);
       expect(find.text('Push Notifications'), findsOneWidget);
       expect(find.text('Theme Mode'), findsOneWidget);
-      
+
       // Scroll to account section
       await tester.scrollUntilVisible(
         find.text('User Account'),

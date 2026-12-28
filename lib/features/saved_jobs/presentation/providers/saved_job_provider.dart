@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../../../../core/providers/app_providers.dart' as app_providers;
 import '../../data/repositories/saved_job_repository_impl.dart';
-import '../../data/sample_data/sample_saved_jobs.dart';
 import '../../domain/models/saved_job.dart';
 import '../../domain/repositories/saved_job_repository.dart';
 
@@ -9,32 +10,34 @@ final savedJobRepositoryProvider = Provider<SavedJobRepository>((ref) {
   return SavedJobRepositoryImpl();
 });
 
-/// Provider for the current active sample user ID.
-final currentUserIdProvider = Provider<String>((ref) {
-  return sampleUserId;
-});
-
 /// Riverpod AsyncNotifier managing the state of saved jobs for the active user.
 class SavedJobsNotifier extends AsyncNotifier<List<SavedJob>> {
   @override
   Future<List<SavedJob>> build() async {
+    final userId = ref.watch(app_providers.currentUserIdProvider);
+    if (userId == null || userId.trim().isEmpty) return const [];
+
     final repository = ref.watch(savedJobRepositoryProvider);
-    final userId = ref.watch(currentUserIdProvider);
     return repository.getSavedJobs(userId);
   }
 
   /// Saves a job and refreshes state.
   Future<void> saveJob(SavedJob savedJob) async {
+    final userId = ref.read(app_providers.currentUserIdProvider);
+    if (userId == null || userId.trim().isEmpty) return;
+
     final repository = ref.read(savedJobRepositoryProvider);
-    await repository.saveJob(savedJob);
+    await repository.saveJob(savedJob.copyWith(userId: userId));
     ref.invalidateSelf();
     await future;
   }
 
   /// Removes a saved job matching [jobId] for the current user and updates state.
   Future<void> removeSavedJob(String jobId) async {
+    final userId = ref.read(app_providers.currentUserIdProvider);
+    if (userId == null || userId.trim().isEmpty) return;
+
     final repository = ref.read(savedJobRepositoryProvider);
-    final userId = ref.read(currentUserIdProvider);
     await repository.removeSavedJob(userId, jobId);
     ref.invalidateSelf();
     await future;
@@ -49,6 +52,12 @@ class SavedJobsNotifier extends AsyncNotifier<List<SavedJob>> {
 
   /// Manually reloads saved jobs from the repository.
   Future<void> refresh() async {
+    final userId = ref.read(app_providers.currentUserIdProvider);
+    if (userId == null || userId.trim().isEmpty) {
+      state = const AsyncData([]);
+      return;
+    }
+
     ref.invalidateSelf();
     await future;
   }

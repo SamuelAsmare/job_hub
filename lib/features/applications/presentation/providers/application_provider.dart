@@ -4,6 +4,8 @@ import '../../data/datasources/application_local_datasource.dart';
 import '../../data/repositories/application_repository_impl.dart';
 import '../../domain/models/application.dart';
 import '../../domain/repositories/application_repository.dart';
+import '../../../../core/providers/api_client_provider.dart';
+import '../../data/datasources/application_remote_datasource.dart';
 
 // Creates the local data source.
 final applicationLocalDataSourceProvider =
@@ -14,8 +16,13 @@ final applicationLocalDataSourceProvider =
 // Connects the repository to the local data source.
 final applicationRepositoryProvider = Provider<ApplicationRepository>((ref) {
   final dataSource = ref.watch(applicationLocalDataSourceProvider);
+  final remoteDataSource =
+      ApplicationRemoteDataSource(ref.watch(apiClientProvider));
 
-  return ApplicationRepositoryImpl(dataSource);
+  return ApplicationRepositoryImpl(
+    dataSource,
+    remoteDataSource: remoteDataSource,
+  );
 });
 
 // Loads all applications.
@@ -34,6 +41,12 @@ final applicationsByApplicantProvider =
     return repository.getApplicationsByApplicant(applicantId);
   },
 );
+
+final applicationsByJobProvider =
+    FutureProvider.family<List<Application>, String>((ref, jobId) {
+  final repository = ref.watch(applicationRepositoryProvider);
+  return repository.getApplicationsByJob(jobId);
+});
 
 // Loads one application using its ID.
 final applicationByIdProvider =

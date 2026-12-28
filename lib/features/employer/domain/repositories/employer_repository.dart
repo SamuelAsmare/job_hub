@@ -14,9 +14,10 @@ abstract interface class EmployerRepository {
     required String employerId,
     required String vacancyId,
   });
+
   Future<Job> createVacancy(Job vacancy);
 
-  Future<void> updateVacancy(Job vacancy);
+  Future<void> updateVacancy(Job vacancy, {String? status});
 
   Future<void> deleteVacancy({
     required String employerId,

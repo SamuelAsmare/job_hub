@@ -12,7 +12,7 @@ class FakeNotificationRepository implements NotificationRepository {
   Future<List<AppNotification>> getNotifications(String userId) async => [];
 
   @override
-  Future<void> markAsRead(String notificationId) async {}
+  Future<void> markAsRead(String userId, String notificationId) async {}
 
   @override
   Future<void> markAllAsRead(String userId) async {}

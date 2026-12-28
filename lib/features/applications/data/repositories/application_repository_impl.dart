@@ -1,11 +1,15 @@
 import '../../domain/models/application.dart';
 import '../../domain/repositories/application_repository.dart';
 import '../datasources/application_local_datasource.dart';
+import '../datasources/application_remote_datasource.dart';
 
 class ApplicationRepositoryImpl implements ApplicationRepository {
-  ApplicationRepositoryImpl(this._dataSource);
+  ApplicationRepositoryImpl(this._dataSource,
+      {ApplicationRemoteDataSource? remoteDataSource})
+      : _remoteDataSource = remoteDataSource;
 
   final ApplicationLocalDataSource _dataSource;
+  final ApplicationRemoteDataSource? _remoteDataSource;
 
   @override
   Future<List<Application>> getApplications() {
@@ -23,6 +27,14 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
   }
 
   @override
+  Future<List<Application>> getApplicationsByJob(String jobId) async {
+    if (_remoteDataSource != null) {
+      return _remoteDataSource.getApplicationsByJob(jobId);
+    }
+    return _dataSource.getApplicationsByJob(jobId);
+  }
+
+  @override
   Future<bool> hasAlreadyApplied(String jobId, String applicantId) {
     return _dataSource.hasAlreadyApplied(jobId, applicantId);
   }
@@ -35,8 +47,31 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
         applicantId: application.applicantId,
       );
     }
+    if (_remoteDataSource != null) {
+      await _remoteDataSource.submitApplication(application);
+    } else {
+      await _dataSource.addApplication(application);
+    }
+  }
 
-    await _dataSource.addApplication(application);
+  @override
+  Future<Application> updateApplicationStatus(
+    String applicationId,
+    ApplicationStatus status, {
+    String? employerFeedback,
+  }) async {
+    if (_remoteDataSource != null) {
+      return _remoteDataSource.updateApplicationStatus(
+        applicationId,
+        status,
+        employerFeedback: employerFeedback,
+      );
+    }
+    return _dataSource.updateApplicationStatus(
+      applicationId,
+      status,
+      employerFeedback: employerFeedback,
+    );
   }
 }
 

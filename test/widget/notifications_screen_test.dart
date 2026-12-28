@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart' hide Notification;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:job_hub/features/notifications/data/repositories/notification_repository_impl.dart';
+import 'package:job_hub/core/providers/app_providers.dart' as app_providers;
 import 'package:job_hub/features/notifications/domain/models/notification.dart';
 import 'package:job_hub/features/notifications/domain/repositories/notification_repository.dart';
 import 'package:job_hub/features/notifications/presentation/providers/notification_provider.dart';
@@ -18,7 +18,45 @@ class FailingNotificationRepository implements NotificationRepository {
   Future<void> markAllAsRead(String userId) async {}
 
   @override
-  Future<void> markAsRead(String notificationId) async {}
+  Future<void> markAsRead(String userId, String notificationId) async {}
+}
+
+class InMemoryNotificationRepository implements NotificationRepository {
+  InMemoryNotificationRepository({
+    List<Notification> initialNotifications = const [],
+  }) : _notifications = List.of(initialNotifications);
+
+  final List<Notification> _notifications;
+
+  @override
+  Future<List<Notification>> getNotifications(String userId) async {
+    final notifications = _notifications
+        .where((notification) => notification.userId == userId)
+        .toList()
+      ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+    return notifications;
+  }
+
+  @override
+  Future<void> markAsRead(String userId, String notificationId) async {
+    final index = _notifications.indexWhere(
+      (notification) =>
+          notification.userId == userId && notification.id == notificationId,
+    );
+    if (index >= 0) {
+      _notifications[index] = _notifications[index].copyWith(isRead: true);
+    }
+  }
+
+  @override
+  Future<void> markAllAsRead(String userId) async {
+    for (var index = 0; index < _notifications.length; index++) {
+      final notification = _notifications[index];
+      if (notification.userId == userId && !notification.isRead) {
+        _notifications[index] = notification.copyWith(isRead: true);
+      }
+    }
+  }
 }
 
 void main() {
@@ -52,7 +90,7 @@ void main() {
       return ProviderScope(
         overrides: [
           notificationRepositoryProvider.overrideWithValue(repository),
-          currentNotificationUserIdProvider.overrideWithValue('user_001'),
+          app_providers.currentUserIdProvider.overrideWithValue('user_001'),
         ],
         child: const MaterialApp(
           home: NotificationsScreen(),
@@ -63,7 +101,7 @@ void main() {
     testWidgets(
         'renders populated notifications with distinguishably styled unread items',
         (tester) async {
-      final repository = NotificationRepositoryImpl(
+      final repository = InMemoryNotificationRepository(
         initialNotifications: [unreadNotification, readNotification],
       );
 
@@ -94,7 +132,7 @@ void main() {
 
     testWidgets('tapping individual mark as read marks notification as read',
         (tester) async {
-      final repository = NotificationRepositoryImpl(
+      final repository = InMemoryNotificationRepository(
         initialNotifications: [unreadNotification],
       );
 
@@ -113,7 +151,7 @@ void main() {
 
     testWidgets('tapping mark all read marks all notifications as read',
         (tester) async {
-      final repository = NotificationRepositoryImpl(
+      final repository = InMemoryNotificationRepository(
         initialNotifications: [unreadNotification],
       );
 
@@ -131,7 +169,7 @@ void main() {
 
     testWidgets('renders empty state when there are no notifications',
         (tester) async {
-      final repository = NotificationRepositoryImpl(
+      final repository = InMemoryNotificationRepository(
         initialNotifications: [],
       );
 
@@ -149,13 +187,13 @@ void main() {
 
     testWidgets('notifications empty state uses dark theme colors',
         (tester) async {
-      final repository = NotificationRepositoryImpl(initialNotifications: []);
+      final repository = InMemoryNotificationRepository();
 
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             notificationRepositoryProvider.overrideWithValue(repository),
-            currentNotificationUserIdProvider.overrideWithValue('user_001'),
+            app_providers.currentUserIdProvider.overrideWithValue('user_001'),
           ],
           child: MaterialApp(
             theme: AppTheme.lightTheme,

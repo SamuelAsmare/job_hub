@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 
 import '../../../../core/providers/app_providers.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../providers/job_provider.dart';
 import '../widgets/job_card.dart';
 
@@ -234,9 +235,10 @@ class _JobSeekerDrawer extends ConsumerWidget {
           ListTile(
             leading: const Icon(Icons.logout),
             title: const Text('Sign Out'),
-            onTap: () {
+            onTap: () async {
               Navigator.of(context).pop();
               ref.read(appSessionProvider.notifier).signOut();
+              await ref.read(authProvider.notifier).logout();
             },
           ),
         ],

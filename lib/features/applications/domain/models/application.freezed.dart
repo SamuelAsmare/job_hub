@@ -488,6 +488,7 @@ mixin _$Application {
   String get jobTitle;
   String get companyName;
   String get applicantId;
+  String get employerId;
   String get cvReference;
   String get cvFileName;
   String get coverLetter;
@@ -518,6 +519,8 @@ mixin _$Application {
                 other.companyName == _this.companyName) &&
             (identical(other.applicantId, _this.applicantId) ||
                 other.applicantId == _this.applicantId) &&
+            (identical(other.employerId, _this.employerId) ||
+                other.employerId == _this.employerId) &&
             (identical(other.cvReference, _this.cvReference) ||
                 other.cvReference == _this.cvReference) &&
             (identical(other.cvFileName, _this.cvFileName) ||
@@ -544,6 +547,7 @@ mixin _$Application {
         _this.jobTitle,
         _this.companyName,
         _this.applicantId,
+        _this.employerId,
         _this.cvReference,
         _this.cvFileName,
         _this.coverLetter,
@@ -556,7 +560,7 @@ mixin _$Application {
   @override
   String toString() {
     final _this = this as Application;
-    return 'Application(id: ${_this.id}, jobId: ${_this.jobId}, jobTitle: ${_this.jobTitle}, companyName: ${_this.companyName}, applicantId: ${_this.applicantId}, cvReference: ${_this.cvReference}, cvFileName: ${_this.cvFileName}, coverLetter: ${_this.coverLetter}, appliedAt: ${_this.appliedAt}, status: ${_this.status}, aiReview: ${_this.aiReview}, employerFeedback: ${_this.employerFeedback})';
+    return 'Application(id: ${_this.id}, jobId: ${_this.jobId}, jobTitle: ${_this.jobTitle}, companyName: ${_this.companyName}, applicantId: ${_this.applicantId}, employerId: ${_this.employerId}, cvReference: ${_this.cvReference}, cvFileName: ${_this.cvFileName}, coverLetter: ${_this.coverLetter}, appliedAt: ${_this.appliedAt}, status: ${_this.status}, aiReview: ${_this.aiReview}, employerFeedback: ${_this.employerFeedback})';
   }
 }
 
@@ -572,6 +576,7 @@ abstract mixin class $ApplicationCopyWith<$Res> {
       String jobTitle,
       String companyName,
       String applicantId,
+      String employerId,
       String cvReference,
       String cvFileName,
       String coverLetter,
@@ -600,6 +605,7 @@ class _$ApplicationCopyWithImpl<$Res> implements $ApplicationCopyWith<$Res> {
     Object? jobTitle = null,
     Object? companyName = null,
     Object? applicantId = null,
+    Object? employerId = null,
     Object? cvReference = null,
     Object? cvFileName = null,
     Object? coverLetter = null,
@@ -628,6 +634,10 @@ class _$ApplicationCopyWithImpl<$Res> implements $ApplicationCopyWith<$Res> {
       applicantId: null == applicantId
           ? _self.applicantId
           : applicantId // ignore: cast_nullable_to_non_nullable
+              as String,
+      employerId: null == employerId
+          ? _self.employerId
+          : employerId // ignore: cast_nullable_to_non_nullable
               as String,
       cvReference: null == cvReference
           ? _self.cvReference
@@ -774,6 +784,7 @@ extension ApplicationPatterns on Application {
             String jobTitle,
             String companyName,
             String applicantId,
+            String employerId,
             String cvReference,
             String cvFileName,
             String coverLetter,
@@ -793,6 +804,7 @@ extension ApplicationPatterns on Application {
             _that.jobTitle,
             _that.companyName,
             _that.applicantId,
+            _that.employerId,
             _that.cvReference,
             _that.cvFileName,
             _that.coverLetter,
@@ -826,6 +838,7 @@ extension ApplicationPatterns on Application {
             String jobTitle,
             String companyName,
             String applicantId,
+            String employerId,
             String cvReference,
             String cvFileName,
             String coverLetter,
@@ -844,6 +857,7 @@ extension ApplicationPatterns on Application {
             _that.jobTitle,
             _that.companyName,
             _that.applicantId,
+            _that.employerId,
             _that.cvReference,
             _that.cvFileName,
             _that.coverLetter,
@@ -876,6 +890,7 @@ extension ApplicationPatterns on Application {
             String jobTitle,
             String companyName,
             String applicantId,
+            String employerId,
             String cvReference,
             String cvFileName,
             String coverLetter,
@@ -894,6 +909,7 @@ extension ApplicationPatterns on Application {
             _that.jobTitle,
             _that.companyName,
             _that.applicantId,
+            _that.employerId,
             _that.cvReference,
             _that.cvFileName,
             _that.coverLetter,
@@ -916,6 +932,7 @@ class _Application implements Application {
       required this.jobTitle,
       required this.companyName,
       required this.applicantId,
+      this.employerId = '',
       required this.cvReference,
       required this.cvFileName,
       required this.coverLetter,
@@ -934,6 +951,9 @@ class _Application implements Application {
   final String companyName;
   @override
   final String applicantId;
+  @override
+  @JsonKey()
+  final String employerId;
   @override
   final String cvReference;
   @override
@@ -971,6 +991,8 @@ class _Application implements Application {
                 other.companyName == companyName) &&
             (identical(other.applicantId, applicantId) ||
                 other.applicantId == applicantId) &&
+            (identical(other.employerId, employerId) ||
+                other.employerId == employerId) &&
             (identical(other.cvReference, cvReference) ||
                 other.cvReference == cvReference) &&
             (identical(other.cvFileName, cvFileName) ||
@@ -995,6 +1017,7 @@ class _Application implements Application {
         jobTitle,
         companyName,
         applicantId,
+        employerId,
         cvReference,
         cvFileName,
         coverLetter,
@@ -1006,7 +1029,7 @@ class _Application implements Application {
 
   @override
   String toString() {
-    return 'Application(id: $id, jobId: $jobId, jobTitle: $jobTitle, companyName: $companyName, applicantId: $applicantId, cvReference: $cvReference, cvFileName: $cvFileName, coverLetter: $coverLetter, appliedAt: $appliedAt, status: $status, aiReview: $aiReview, employerFeedback: $employerFeedback)';
+    return 'Application(id: $id, jobId: $jobId, jobTitle: $jobTitle, companyName: $companyName, applicantId: $applicantId, employerId: $employerId, cvReference: $cvReference, cvFileName: $cvFileName, coverLetter: $coverLetter, appliedAt: $appliedAt, status: $status, aiReview: $aiReview, employerFeedback: $employerFeedback)';
   }
 }
 
@@ -1024,6 +1047,7 @@ abstract mixin class _$ApplicationCopyWith<$Res>
       String jobTitle,
       String companyName,
       String applicantId,
+      String employerId,
       String cvReference,
       String cvFileName,
       String coverLetter,
@@ -1053,6 +1077,7 @@ class __$ApplicationCopyWithImpl<$Res> implements _$ApplicationCopyWith<$Res> {
     Object? jobTitle = null,
     Object? companyName = null,
     Object? applicantId = null,
+    Object? employerId = null,
     Object? cvReference = null,
     Object? cvFileName = null,
     Object? coverLetter = null,
@@ -1081,6 +1106,10 @@ class __$ApplicationCopyWithImpl<$Res> implements _$ApplicationCopyWith<$Res> {
       applicantId: null == applicantId
           ? _self.applicantId
           : applicantId // ignore: cast_nullable_to_non_nullable
+              as String,
+      employerId: null == employerId
+          ? _self.employerId
+          : employerId // ignore: cast_nullable_to_non_nullable
               as String,
       cvReference: null == cvReference
           ? _self.cvReference

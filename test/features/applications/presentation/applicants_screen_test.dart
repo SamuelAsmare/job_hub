@@ -1,0 +1,160 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:job_hub/features/applications/domain/models/application.dart';
+import 'package:job_hub/features/applications/domain/repositories/application_repository.dart';
+import 'package:job_hub/features/applications/presentation/providers/application_provider.dart';
+import 'package:job_hub/features/employer/presentation/screens/applicants_screen.dart';
+
+class FakeApplicationRepository implements ApplicationRepository {
+  FakeApplicationRepository({
+    required this.applications,
+    this.error,
+  });
+
+  final List<Application> applications;
+  final Object? error;
+  ApplicationStatus? updatedStatus;
+
+  @override
+  Future<List<Application>> getApplicationsByJob(String jobId) async {
+    if (error != null) throw error!;
+    return applications.where((item) => item.jobId == jobId).toList();
+  }
+
+  @override
+  Future<Application> updateApplicationStatus(
+    String applicationId,
+    ApplicationStatus status, {
+    String? employerFeedback,
+  }) async {
+    updatedStatus = status;
+    return applications
+        .firstWhere((item) => item.id == applicationId)
+        .copyWith(status: status);
+  }
+
+  @override
+  Future<List<Application>> getApplications() async => applications;
+
+  @override
+  Future<Application?> getApplicationById(String id) async =>
+      applications.where((item) => item.id == id).firstOrNull;
+
+  @override
+  Future<List<Application>> getApplicationsByApplicant(
+          String applicantId) async =>
+      applications.where((item) => item.applicantId == applicantId).toList();
+
+  @override
+  Future<void> submitApplication(Application application) async {}
+
+  @override
+  Future<bool> hasAlreadyApplied(String jobId, String applicantId) async =>
+      applications.any(
+        (item) => item.jobId == jobId && item.applicantId == applicantId,
+      );
+}
+
+Application application(
+        {ApplicationStatus status = ApplicationStatus.pending}) =>
+    Application(
+      id: 'job_1_seeker_1',
+      jobId: 'job_1',
+      jobTitle: 'Flutter Developer',
+      companyName: 'Acme',
+      applicantId: 'seeker_1',
+      employerId: 'emp_1',
+      cvReference: 'resume.pdf',
+      cvFileName: 'resume.pdf',
+      coverLetter: 'Hello',
+      appliedAt: DateTime.utc(2026, 12, 20),
+      status: status,
+    );
+
+void main() {
+  testWidgets('shows empty state when there are no applicants', (tester) async {
+    final repository = FakeApplicationRepository(applications: const []);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          applicationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: ApplicantsScreen(vacancyId: 'job_1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('No applicants yet'), findsOneWidget);
+  });
+
+  testWidgets('shows error and retry for applicant fetch failure',
+      (tester) async {
+    final repository = FakeApplicationRepository(
+      applications: const [],
+      error: Exception('network down'),
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          applicationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: ApplicantsScreen(vacancyId: 'job_1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('Could not load applicants'), findsOneWidget);
+    expect(find.text('Retry'), findsOneWidget);
+  });
+
+  testWidgets('shows loading then applicant success state', (tester) async {
+    final repository = FakeApplicationRepository(
+      applications: [application()],
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          applicationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: ApplicantsScreen(vacancyId: 'job_1'),
+        ),
+      ),
+    );
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    await tester.pumpAndSettle();
+    expect(find.text('seeker_1'), findsWidgets);
+  });
+
+  testWidgets('updates application status', (tester) async {
+    final repository = FakeApplicationRepository(applications: [application()]);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          applicationRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: ApplicantsScreen(vacancyId: 'job_1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Update status'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('shortlisted').last);
+    await tester.pumpAndSettle();
+
+    expect(repository.updatedStatus, ApplicationStatus.shortlisted);
+  });
+}

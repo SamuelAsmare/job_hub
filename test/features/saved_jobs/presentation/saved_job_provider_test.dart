@@ -1,5 +1,8 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:fake_cloud_firestore/fake_cloud_firestore.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:job_hub/core/providers/app_providers.dart' as app_providers;
 import 'package:job_hub/features/saved_jobs/data/repositories/saved_job_repository_impl.dart';
 import 'package:job_hub/features/saved_jobs/domain/models/saved_job.dart';
 import 'package:job_hub/features/saved_jobs/domain/repositories/saved_job_repository.dart';
@@ -30,6 +33,7 @@ class ErrorThrowingSavedJobRepository implements SavedJobRepository {
 void main() {
   group('savedJobsProvider', () {
     late ProviderContainer container;
+    late FakeFirebaseFirestore firestore;
     late SavedJobRepositoryImpl repository;
     final initialJobs = [
       SavedJob(
@@ -46,12 +50,23 @@ void main() {
       ),
     ];
 
-    setUp(() {
-      repository = SavedJobRepositoryImpl(initialSavedJobs: initialJobs);
+    setUp(() async {
+      firestore = FakeFirebaseFirestore();
+      repository = SavedJobRepositoryImpl(firestore: firestore);
+      for (final savedJob in initialJobs) {
+        final documentId = '${savedJob.userId}_${savedJob.jobId}';
+        await firestore.collection('savedJobs').doc(documentId).set({
+          'id': documentId,
+          'userId': savedJob.userId,
+          'jobId': savedJob.jobId,
+          'savedAt': Timestamp.fromDate(savedJob.savedAt),
+        });
+      }
+
       container = ProviderContainer(
         overrides: [
           savedJobRepositoryProvider.overrideWithValue(repository),
-          currentUserIdProvider.overrideWithValue('user_001'),
+          app_providers.currentUserIdProvider.overrideWithValue('user_001'),
         ],
       );
     });
@@ -60,14 +75,16 @@ void main() {
       container.dispose();
     });
 
-    test('Initial saved jobs are loaded from the repository and provider exposes expected records', () async {
+    test(
+        'Initial saved jobs are loaded from the repository and provider exposes expected records',
+        () async {
       final subscription = container.listen(savedJobsProvider, (_, __) {});
       addTearDown(subscription.close);
 
       final jobs = await container.read(savedJobsProvider.future);
       expect(jobs.length, 2);
-      expect(jobs.first.jobId, 'job_001');
-      expect(jobs.last.jobId, 'job_002');
+      expect(jobs.first.jobId, 'job_002');
+      expect(jobs.last.jobId, 'job_001');
     });
 
     test('Saving a job updates the exposed state', () async {
@@ -97,7 +114,9 @@ void main() {
 
       await container.read(savedJobsProvider.future);
 
-      await container.read(savedJobsProvider.notifier).removeSavedJob('job_001');
+      await container
+          .read(savedJobsProvider.notifier)
+          .removeSavedJob('job_001');
 
       final updatedJobs = container.read(savedJobsProvider).value;
       expect(updatedJobs, isNotNull);
@@ -119,8 +138,9 @@ void main() {
     test('Repository errors are handled correctly', () async {
       final testContainer = ProviderContainer(
         overrides: [
-          savedJobRepositoryProvider.overrideWithValue(ErrorThrowingSavedJobRepository()),
-          currentUserIdProvider.overrideWithValue('user_001'),
+          savedJobRepositoryProvider
+              .overrideWithValue(ErrorThrowingSavedJobRepository()),
+          app_providers.currentUserIdProvider.overrideWithValue('user_001'),
         ],
       );
       addTearDown(testContainer.dispose);
@@ -131,6 +151,24 @@ void main() {
       await pumpEventQueue();
 
       expect(testContainer.read(savedJobsProvider).hasError, isTrue);
+    });
+
+    test('a null authenticated user does not access the repository', () async {
+      final testContainer = ProviderContainer(
+        overrides: [
+          savedJobRepositoryProvider
+              .overrideWithValue(ErrorThrowingSavedJobRepository()),
+        ],
+      );
+      addTearDown(testContainer.dispose);
+
+      expect(await testContainer.read(savedJobsProvider.future), isEmpty);
+      await testContainer
+          .read(savedJobsProvider.notifier)
+          .removeSavedJob('job_001');
+      await testContainer.read(savedJobsProvider.notifier).saveJob(
+            initialJobs.first,
+          );
     });
   });
 }

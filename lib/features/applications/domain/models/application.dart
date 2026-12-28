@@ -29,6 +29,7 @@ abstract class Application with _$Application {
     required String jobTitle,
     required String companyName,
     required String applicantId,
+    @Default('') String employerId,
     required String cvReference,
     required String cvFileName,
     required String coverLetter,

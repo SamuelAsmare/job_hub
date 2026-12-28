@@ -1,0 +1,226 @@
+const { admin, firestore: defaultFirestore } = require('../config/firebase');
+const { HttpError } = require('../middleware/error.middleware');
+
+function toIsoString(value) {
+  if (value === null || value === undefined) return null;
+  if (typeof value === 'string') return value;
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value.toDate === 'function') return value.toDate().toISOString();
+  return String(value);
+}
+
+function serializeApplication(doc) {
+  const data = doc.data();
+  return {
+    id: data.id || doc.id,
+    jobId: data.jobId,
+    jobTitle: data.jobTitle,
+    companyName: data.companyName,
+    applicantId: data.applicantId,
+    employerId: data.employerId,
+    cvReference: data.cvReference,
+    cvFileName: data.cvFileName,
+    coverLetter: data.coverLetter,
+    appliedAt: toIsoString(data.appliedAt),
+    status: data.status || 'pending',
+    aiReview: data.aiReview ?? null,
+    employerFeedback: data.employerFeedback ?? null,
+    updatedAt: toIsoString(data.updatedAt),
+  };
+}
+
+function createApplicationsService({
+  firestore = defaultFirestore,
+  FieldValue = admin.firestore.FieldValue,
+} = {}) {
+  async function createApplication(uid, payload) {
+    const jobRef = firestore.collection('jobs').doc(payload.jobId);
+    const jobDoc = await jobRef.get();
+    if (!jobDoc.exists) {
+      throw new HttpError(404, 'NOT_FOUND', 'Job not found.');
+    }
+
+    const job = jobDoc.data();
+    if (job.status !== 'open') {
+      throw new HttpError(409, 'CONFLICT', 'This job is not open for applications.');
+    }
+
+    const applicationRef = firestore
+      .collection('applications')
+      .doc(`${payload.jobId}_${uid}`);
+    const now = FieldValue.serverTimestamp();
+
+    let created;
+    if (typeof firestore.runTransaction === 'function') {
+      await firestore.runTransaction(async (transaction) => {
+        const existing = await transaction.get(applicationRef);
+        if (existing.exists) {
+          throw new HttpError(409, 'CONFLICT', 'You have already applied to this job.');
+        }
+        transaction.set(applicationRef, {
+          id: applicationRef.id,
+          jobId: payload.jobId,
+          jobTitle: job.title,
+          companyName: job.companyName,
+          applicantId: uid,
+          employerId: job.employerId,
+          cvReference: payload.cvReference,
+          cvFileName: payload.cvFileName,
+          coverLetter: payload.coverLetter,
+          appliedAt: now,
+          status: 'pending',
+          aiReview: null,
+          employerFeedback: null,
+          updatedAt: now,
+        });
+      });
+      created = await applicationRef.get();
+    } else {
+      const existing = await applicationRef.get();
+      if (existing.exists) {
+        throw new HttpError(409, 'CONFLICT', 'You have already applied to this job.');
+      }
+      await applicationRef.set({
+        id: applicationRef.id,
+        jobId: payload.jobId,
+        jobTitle: job.title,
+        companyName: job.companyName,
+        applicantId: uid,
+        employerId: job.employerId,
+        cvReference: payload.cvReference,
+        cvFileName: payload.cvFileName,
+        coverLetter: payload.coverLetter,
+        appliedAt: now,
+        status: 'pending',
+        aiReview: null,
+        employerFeedback: null,
+        updatedAt: now,
+      });
+      created = await applicationRef.get();
+    }
+
+    const notificationRef = firestore
+      .collection('notifications')
+      .doc(`application_${applicationRef.id}_submitted`);
+    await notificationRef.set(
+      {
+        id: notificationRef.id,
+        userId: job.employerId,
+        title: 'New application received',
+        message: `${job.title}: a new application was submitted.`,
+        type: 'application_status',
+        isRead: false,
+        createdAt: now,
+      },
+      { merge: true },
+    );
+
+    return serializeApplication(created);
+  }
+
+  async function getApplicationsByApplicant(uid) {
+    const snap = await firestore
+      .collection('applications')
+      .where('applicantId', '==', uid)
+      .orderBy('appliedAt', 'desc')
+      .get();
+    return snap.docs.map(serializeApplication);
+  }
+
+  async function getApplicationById(uid, role, applicationId) {
+    const doc = await firestore.collection('applications').doc(applicationId).get();
+    if (!doc.exists) {
+      throw new HttpError(404, 'NOT_FOUND', 'Application not found.');
+    }
+
+    const data = doc.data();
+    if (role === 'jobSeeker' && data.applicantId === uid) {
+      return serializeApplication(doc);
+    }
+    if (role === 'employer' && data.employerId === uid) {
+      const job = await firestore.collection('jobs').doc(data.jobId).get();
+      if (job.exists && job.data().employerId === uid) {
+        return serializeApplication(doc);
+      }
+    }
+
+    throw new HttpError(403, 'FORBIDDEN', 'You do not have access to this application.');
+  }
+
+  async function getApplicationsByJob(uid, jobId) {
+    const jobDoc = await firestore.collection('jobs').doc(jobId).get();
+    if (!jobDoc.exists) {
+      throw new HttpError(404, 'NOT_FOUND', 'Job not found.');
+    }
+    if (jobDoc.data().employerId !== uid) {
+      throw new HttpError(403, 'FORBIDDEN', 'You do not own this vacancy.');
+    }
+
+    const snap = await firestore
+      .collection('applications')
+      .where('jobId', '==', jobId)
+      .orderBy('appliedAt', 'desc')
+      .get();
+    return snap.docs.map(serializeApplication);
+  }
+
+  async function updateApplicationStatus(uid, applicationId, payload) {
+    const ref = firestore.collection('applications').doc(applicationId);
+    const doc = await ref.get();
+    if (!doc.exists) {
+      throw new HttpError(404, 'NOT_FOUND', 'Application not found.');
+    }
+
+    const data = doc.data();
+    if (data.employerId !== uid) {
+      throw new HttpError(403, 'FORBIDDEN', 'You do not own this application.');
+    }
+
+    const jobDoc = await firestore.collection('jobs').doc(data.jobId).get();
+    if (!jobDoc.exists || jobDoc.data().employerId !== uid) {
+      throw new HttpError(403, 'FORBIDDEN', 'You do not own this application.');
+    }
+
+    const now = FieldValue.serverTimestamp();
+    const updates = { status: payload.status, updatedAt: now };
+    if (payload.employerFeedback !== undefined) {
+      updates.employerFeedback = payload.employerFeedback;
+    }
+    await ref.update(updates);
+    const updated = await ref.get();
+
+    const notificationRef = firestore
+      .collection('notifications')
+      .doc(`application_${applicationId}_status_${payload.status}`);
+    await notificationRef.set(
+      {
+        id: notificationRef.id,
+        userId: data.applicantId,
+        title: 'Application status updated',
+        message: `Your application for ${data.jobTitle} is now ${payload.status}.`,
+        type: 'application_status',
+        isRead: false,
+        createdAt: now,
+      },
+      { merge: true },
+    );
+
+    return serializeApplication(updated);
+  }
+
+  return {
+    createApplication,
+    getApplicationsByApplicant,
+    getApplicationById,
+    getApplicationsByJob,
+    updateApplicationStatus,
+  };
+}
+
+const defaultService = createApplicationsService();
+
+module.exports = {
+  createApplicationsService,
+  serializeApplication,
+  ...defaultService,
+};

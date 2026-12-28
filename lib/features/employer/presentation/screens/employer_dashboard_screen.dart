@@ -12,6 +12,20 @@ class EmployerDashboardScreen extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final employerId = ref.watch(employerIdProvider);
+    if (employerId == null || employerId.isEmpty) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('Employer Dashboard')),
+        drawer: _EmployerDrawer(),
+        body: const Center(
+          child: Padding(
+            padding: EdgeInsets.all(24),
+            child: Text('Please sign in as an employer to manage vacancies.'),
+          ),
+        ),
+      );
+    }
+
+    final profileAsync = ref.watch(employerProfileProvider(employerId));
     final vacancies = ref.watch(employerVacanciesProvider(employerId));
 
     return Scaffold(
@@ -20,8 +34,10 @@ class EmployerDashboardScreen extends ConsumerWidget {
         actions: [
           IconButton(
             tooltip: 'Refresh',
-            onPressed: () =>
-                ref.invalidate(employerVacanciesProvider(employerId)),
+            onPressed: () {
+              ref.invalidate(employerProfileProvider(employerId));
+              ref.invalidate(employerVacanciesProvider(employerId));
+            },
             icon: const Icon(Icons.refresh),
           ),
         ],
@@ -35,47 +51,75 @@ class EmployerDashboardScreen extends ConsumerWidget {
       body: vacancies.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (error, stack) => Center(
-          child: Text('Could not load vacancies: $error'),
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Could not load vacancies: $error',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                FilledButton.icon(
+                  onPressed: () =>
+                      ref.invalidate(employerVacanciesProvider(employerId)),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('Retry'),
+                ),
+              ],
+            ),
+          ),
         ),
-        data: (items) => RefreshIndicator(
-          onRefresh: () async {
-            ref.invalidate(employerVacanciesProvider(employerId));
-            await ref.read(employerVacanciesProvider(employerId).future);
-          },
-          child: ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'Your Recruitment Overview',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceAround,
-                        children: [
-                          _StatItem(
-                            label: 'Total Vacancies',
-                            value: '${items.length}',
+        data: (items) {
+          final profile = profileAsync.asData?.value;
+          return RefreshIndicator(
+            onRefresh: () async {
+              ref.invalidate(employerProfileProvider(employerId));
+              ref.invalidate(employerVacanciesProvider(employerId));
+              await ref.read(employerVacanciesProvider(employerId).future);
+            },
+            child: ListView(
+              padding: const EdgeInsets.all(16),
+              children: [
+                Card(
+                  child: Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          profile?.companyName ?? 'Your Recruitment Overview',
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
                           ),
-                          _StatItem(
-                            label: 'Active Vacancies',
-                            value: '${items.length}',
+                        ),
+                        if (profile != null && profile.industry.isNotEmpty) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            profile.industry,
+                            style: Theme.of(context).textTheme.bodyMedium,
                           ),
                         ],
-                      ),
-                    ],
+                        const SizedBox(height: 16),
+                        Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                          children: [
+                            _StatItem(
+                              label: 'Total Vacancies',
+                              value: '${items.length}',
+                            ),
+                            _StatItem(
+                              label: 'Active Vacancies',
+                              value: '${items.length}',
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(height: 24),
               Text(
                 'Your Vacancies (${items.length})',
@@ -124,7 +168,8 @@ class EmployerDashboardScreen extends ConsumerWidget {
               const SizedBox(height: 80),
             ],
           ),
-        ),
+        );
+        },
       ),
     );
   }
