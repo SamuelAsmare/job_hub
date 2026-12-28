@@ -27,7 +27,7 @@ class _AiSummaryCardState extends ConsumerState<AiSummaryCard> {
         builder: (context) => AlertDialog(
           title: const Text('Use AI to summarize this job?'),
           content: const Text(
-            'The job title, description, and requirements will be sent to JobHub’s AI service to create a summary. You can decline and keep reading the full job description.',
+            'The job title, description, and requirements will be sent to Groq through JobHub to create a summary. You can decline and keep reading the full job description.',
           ),
           actions: [
             TextButton(
@@ -95,7 +95,8 @@ class _AiSummaryCardState extends ConsumerState<AiSummaryCard> {
             ],
             if (_error != null) ...[
               const SizedBox(height: 8),
-              Text(_error!, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+              Text(_error!,
+                  style: TextStyle(color: Theme.of(context).colorScheme.error)),
               Align(
                 alignment: Alignment.centerRight,
                 child: TextButton.icon(
@@ -117,14 +118,17 @@ class _AiSummaryCardState extends ConsumerState<AiSummaryCard> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         const SizedBox(height: 8),
-        const Chip(
-          avatar: Icon(Icons.auto_awesome, size: 16),
-          label: Text('AI-generated summary'),
+        Chip(
+          avatar: const Icon(Icons.auto_awesome, size: 16),
+          label: Text(summary.usedFallback
+              ? 'Job details summary'
+              : 'AI-generated summary'),
         ),
         Text(summary.overview),
         if (summary.keyRequirements.isNotEmpty) ...[
           const SizedBox(height: 12),
-          const Text('Key requirements', style: TextStyle(fontWeight: FontWeight.bold)),
+          const Text('Key requirements',
+              style: TextStyle(fontWeight: FontWeight.bold)),
           ...summary.keyRequirements.map((item) => _bullet(item)),
         ],
         if (summary.skills.isNotEmpty) ...[
@@ -135,7 +139,8 @@ class _AiSummaryCardState extends ConsumerState<AiSummaryCard> {
         if (summary.usedFallback)
           const Padding(
             padding: EdgeInsets.only(top: 8),
-            child: Text('Generated from the job details while AI is unavailable.'),
+            child:
+                Text('Generated from the job details while AI is unavailable.'),
           ),
       ],
     );

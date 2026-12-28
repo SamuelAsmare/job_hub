@@ -1,21 +1,24 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../../../core/network/api_client.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:http/http.dart' as http;
 
 import '../../data/repositories/ai_summary_repository_impl.dart';
 import '../../domain/repositories/ai_summary_repository.dart';
 
-final aiSummaryHttpClientProvider = Provider<http.Client>((ref) => http.Client());
+final aiSummaryHttpClientProvider = Provider<http.Client>((ref) {
+  final client = http.Client();
+  ref.onDispose(client.close);
+  return client;
+});
 
 final aiSummaryRepositoryProvider = Provider<AiSummaryRepository>((ref) {
   final client = ref.watch(aiSummaryHttpClientProvider);
-  const baseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:3000',
-  );
+  const baseUrl = ApiClient.defaultBaseUrl;
   return AiSummaryRepositoryImpl(
     baseUrl: baseUrl,
     client: client,
-    idTokenProvider: () async => FirebaseAuth.instance.currentUser?.getIdToken(),
+    idTokenProvider: () async =>
+        FirebaseAuth.instance.currentUser?.getIdToken(),
   );
 });

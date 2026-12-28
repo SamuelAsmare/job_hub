@@ -1,39 +1,43 @@
-'use strict';
+const express = require("express");
+const cors = require("cors");
+const { sendSuccess } = require("./utils/response");
+const { errorMiddleware, HttpError } = require("./middleware/error.middleware");
+const { authMiddleware } = require("./middleware/auth.middleware");
+const { firestore } = require("./config/firebase");
+const { createAuthService } = require("./services/auth.service");
+const { createProfileService } = require("./services/profile.service");
+const { createAuthRouter } = require("./routes/auth.routes");
+const { createProfileRouter } = require("./routes/profile.routes");
+const employersRoutes = require("./routes/employers.routes");
+const jobsRoutes = require("./routes/jobs.routes");
+const { createJobSummaryRouter } = require("./routes/job_summary.routes");
+const applicationsRoutes = require("./routes/applications.routes");
 
-const express = require('express');
-const cors = require('cors');
-const { createSummaryService } = require('./summary');
+const app = express();
 
-function createApp({ verifyIdToken, summarize = createSummaryService({
-  apiKey: process.env.OPENAI_API_KEY,
-  model: process.env.OPENAI_MODEL,
-}) }) {
-  const app = express();
-  app.use(cors({ origin: process.env.CORS_ORIGIN || true }));
-  app.use(express.json({ limit: '24kb' }));
+app.use(cors());
+app.use(express.json());
 
-  app.get('/health', (_req, res) => res.json({ status: 'ok' }));
+app.get("/health", (req, res) => {
+  return sendSuccess(res, { status: "ok" });
+});
 
-  app.post('/jobs/:jobId/summary', async (req, res) => {
-    const authorization = req.get('authorization') || '';
-    const match = authorization.match(/^Bearer\s+(.+)$/i);
-    if (!match) return res.status(401).json({ error: 'A Firebase ID token is required.' });
-    try {
-      await verifyIdToken(match[1]);
-    } catch (_) {
-      return res.status(401).json({ error: 'The Firebase ID token is invalid or expired.' });
-    }
+const authService = createAuthService({ firestore });
+const profileService = createProfileService({ firestore });
 
-    try {
-      const summary = await summarize(req.body?.job);
-      return res.json({ jobId: req.params.jobId, summary });
-    } catch (error) {
-      const status = error.status === 404 ? 404 : 500;
-      return res.status(status).json({ error: status === 404 ? error.message : 'Could not summarize this job.' });
-    }
-  });
+app.use("/auth", createAuthRouter({ authMiddleware, authService }));
+app.use("/profile", createProfileRouter({ authMiddleware, profileService }));
+app.use("/employer", employersRoutes);
+app.use("/jobs", createJobSummaryRouter());
+app.use("/jobs", jobsRoutes);
+app.use("/applications", applicationsRoutes);
 
-  return app;
-}
+app.use((req, res, next) => {
+  next(
+    new HttpError(404, "NOT_FOUND", "The requested resource was not found."),
+  );
+});
 
-module.exports = { createApp };
+app.use(errorMiddleware);
+
+module.exports = app;
