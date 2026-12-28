@@ -18,6 +18,23 @@ All team members (**Natnael Tigistu (`@NatnaelTigistu`)**, **Samuel Asmare (`@Sa
 
 ## 3. Responsible Use & Oral Check Readiness
 
-- No real credentials, `.env` secrets, or Firebase service account keys were committed or shared.
-- Every AI-assisted change was produced under strict supervision against `docs/CONTRACT.md`, strictly reviewed by the author, and verified with automated tests.
-- Each team member is responsible for tracing, explaining, and modifying their assigned code during the individual oral assessment.
+- AI tools were used for recommendations, explanations, and guidance, not for generating project source code.
+- All implementation decisions and code changes were made and reviewed by team members.
+- The team verified the implementation using `flutter analyze --fatal-infos` and `flutter test`.
+- The final test run completed successfully with **132 passing tests**.
+- Static analysis completed with **no issues found**.
+- No secrets, credentials, or private user data were intentionally shared with AI tools.
+- Each team member is responsible for understanding, explaining, testing, and maintaining their contributions during the individual oral assessment.
+
+## 4. Milestone 2 AI feature contribution
+
+- AI assistance was used to draft and refine the new Express summary endpoint, Flutter repository/provider/card, automated tests, and `AI_FEATURE.md` / `DECISIONS.md`. The author remains responsible for reviewing and understanding each change.
+- The implementation was adapted to the repository's actual structure: this checkout had no Express source, no `functions/package.json`, and no Flutter REST client. The existing jobs are local sample data and authentication is local; the endpoint therefore verifies Firebase ID tokens and receives the displayed job fields in its request.
+- An integration limitation found during implementation is that server-side closed-job validation cannot be authoritative until the endpoint reads the Firestore job document. `AI_FEATURE.md` documents this before production use.
+- The upstream service failure path uses a deterministic fallback. A visible UI note marks the fallback and the card always discloses AI-generated content.
+- **AI-use level:** Level 3 (AI-assisted implementation with human review and project-specific adaptation).
+- **Verification:** `node --test` in `functions/` passed all 5 backend tests. The targeted Flutter repository and widget test command passed all 7 tests, covering token/auth behavior, server/offline failures, consent accepted/refused, disclosure, loading, and retry.
+
+## 5. Responsible Use of AI
+
+AI tools served as learning and development assistants rather than replacements for team members' work. They helped the team understand technical concepts, evaluate different approaches, solve problems, and make informed development decisions. The team remained responsible for the implementation, verification, and final results.

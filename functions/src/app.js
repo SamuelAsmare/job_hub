@@ -10,6 +10,7 @@ const { createAuthRouter } = require("./routes/auth.routes");
 const { createProfileRouter } = require("./routes/profile.routes");
 const employersRoutes = require("./routes/employers.routes");
 const jobsRoutes = require("./routes/jobs.routes");
+const { createJobSummaryRouter } = require("./routes/job_summary.routes");
 const applicationsRoutes = require("./routes/applications.routes");
 
 const app = express();
@@ -27,6 +28,7 @@ const profileService = createProfileService({ firestore });
 app.use("/auth", createAuthRouter({ authMiddleware, authService }));
 app.use("/profile", createProfileRouter({ authMiddleware, profileService }));
 app.use("/employer", employersRoutes);
+app.use("/jobs", createJobSummaryRouter());
 app.use("/jobs", jobsRoutes);
 app.use("/applications", applicationsRoutes);
 
