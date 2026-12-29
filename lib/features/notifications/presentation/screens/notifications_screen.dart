@@ -11,7 +11,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notificationsState = ref.watch(notificationsProvider);
+    final notificationsState = ref.watch(liveNotificationsProvider);
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -79,9 +79,7 @@ class NotificationsScreen extends ConsumerWidget {
                               ),
                             ),
                             onPressed: () {
-                              ref
-                                  .read(notificationsProvider.notifier)
-                                  .refresh();
+                              ref.invalidate(liveNotificationsProvider);
                             },
                             child: const Text('Retry'),
                           ),
@@ -97,9 +95,8 @@ class NotificationsScreen extends ConsumerWidget {
                     return RefreshIndicator(
                       color: colors.primary,
                       onRefresh: () async {
-                        await ref
-                            .read(notificationsProvider.notifier)
-                            .refresh();
+                        ref.invalidate(liveNotificationsProvider);
+                        await ref.read(liveNotificationsProvider.future);
                       },
                       child: ListView.builder(
                         padding: const EdgeInsets.only(top: 8, bottom: 24),

@@ -1,28 +1,42 @@
-# AI job description summary
+# AI job summary and resume review
 
 ## User flow
 
-Job details includes an **AI Summary** card. The first request in a screen session shows a consent prompt explaining that the job title, description, and requirements go to the JobHub API and its configured AI provider. Declining makes no request and leaves the full job description available. Consent is requested again after leaving and reopening the screen.
+Job details includes an AI Summary card. A consent prompt explains which
+job fields are sent to the configured AI service. Declining leaves the
+original job description available. A generated summary is labeled, and
+a deterministic fallback is labeled when the provider is unavailable.
 
-After consent, the card shows a loading indicator, then a summary with an always visible **AI-generated summary** disclosure. Failures show a short message and retry action. The API also returns a deterministic summary derived from the submitted job text when the AI provider is not configured, times out, or returns an error; that response is visibly identified as a fallback.
+## Resume review
 
-## Architecture and data flow
+On Apply for Job, select a PDF or DOCX up to 2 MB or paste resume text.
+After explicit consent, JobHub extracts the text and sends it to Groq with
+the target job context. The review provides strengths, concrete improvements
+and job-specific tips. Scanned PDFs may require pasted text.
 
-`AiSummaryRepository` is the domain boundary. `AiSummaryRepositoryImpl` posts the job ID and displayed job fields to `POST /jobs/:jobId/summary`, using a Firebase ID token in the Authorization header. Riverpod provides the repository and HTTP client. The details screen renders `AiSummaryCard` and does not call an AI provider directly.
+## Architecture
 
-The Express endpoint verifies the Firebase token with Firebase Admin before validating job input. The OpenAI credential is read only from the server environment. The backend requests JSON containing an overview, key requirements, and skills, validates its shape, and uses a bounded fallback if the upstream service fails or times out. Invalid, missing, closed, or oversized jobs receive 404.
+The Flutter repository calls POST /jobs/:jobId/summary with a Firebase
+ID token. The backend authenticates the request and reads the open job
+from Firestore using its ID. Client-supplied job text is ignored. The
+server sends the stored title, description and requirements to Groq when
+a key is configured. Missing or closed jobs return 404.
 
-The endpoint currently summarizes the job fields submitted by the signed-in client. Before production launch, connect the endpoint to the authoritative Firestore job document and derive its open/closed state there; the current Flutter job feed is local sample data. Never treat client supplied job state as authoritative for a production listing.
+## Local configuration
 
-## Configuration
+For local testing, set GROQ_API_KEY in functions/.secret.local or functions/.env.
+For a deployed function, configure the GROQ_API_KEY Firebase secret with
+firebase functions:secrets:set GROQ_API_KEY before deployment.
+Optionally set GROQ_MODEL. Keep real credentials out of Git.
+The default Flutter API URL points at the local Android emulator gateway
+and Firebase API port 5001. Use API_BASE_URL to override it.
 
-- `OPENAI_API_KEY`: server only; do not add a real value to source control or the mobile app.
-- `OPENAI_MODEL`: optional; defaults to `gpt-4o-mini`.
-- `API_BASE_URL`: Flutter compile-time define. For the Android emulator the default is `http://10.0.2.2:3000`. Set it to the deployed API base URL for production (append `/api` when using the Firebase Functions `api` export).
-- Local REST server requires Application Default Credentials for Firebase token verification. Configure the Firebase emulator or authenticated Google Cloud credentials in the server environment.
+Run start-emulators.ps1 from the project root for local Auth, Firestore
+and the Express API. Run Flutter with
+flutter run --dart-define=USE_FIREBASE_EMULATORS=true.
 
-## Run and verify
+## Verification
 
-From `functions/`, install dependencies with `npm ci`, then set server environment variables and start with `npm start`. `GET /health` is a public health check. `POST /jobs/:jobId/summary` requires a Firebase ID token and JSON `{ "job": { "title": "...", "description": "...", "requirements": [] } }`.
-
-Flutter can target the local API with `flutter run --dart-define=API_BASE_URL=http://10.0.2.2:3000`. Firebase authentication must be active for the ID token protected route.
+Run npm test inside functions and flutter test from the project root.
+Job summaries use a labeled fallback when the key is absent or the provider fails.
+Resume review reports an error and can be retried when Groq is unavailable.

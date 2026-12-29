@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../notifications/presentation/widgets/notification_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,6 +33,12 @@ class EmployerDashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Employer Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Messages',
+            onPressed: () => context.push(RouteNames.messages),
+            icon: const Icon(Icons.chat_bubble_outline),
+          ),
+          const NotificationIndicator(),
           IconButton(
             tooltip: 'Refresh',
             onPressed: () {
@@ -152,6 +159,7 @@ class EmployerDashboardScreen extends ConsumerWidget {
                 else
                   ...items.map(
                     (job) => Card(
+                      margin: const EdgeInsets.only(bottom: 12),
                       child: ListTile(
                         leading: const CircleAvatar(
                           child: Icon(Icons.work_outline),

@@ -22,6 +22,7 @@
 | Saved jobs and notifications | Bookmarks and updates | Firestore savedJobs, notifications | Firebase/Google; authorized JobHub backend | No automatic expiry implemented; saved jobs can be removed |
 | Conversation messages and messaging permission | Discuss an application after employer approval | Firestore conversations, messages and application permission | The applicant and owning employer; authorized JobHub backend | Retained until backend cleanup; disabling permission blocks further chat access |
 | Job title, description and requirements | Generate a job summary after consent | Firestore job record; sent to Groq by the backend when configured | Groq when a summary is requested | No separate summary-input collection; provider and infrastructure retention depend on their settings |
+| Resume text or selected PDF/DOCX | Provide optional, job-specific resume feedback | Sent to JobHub for extraction and processing; no dedicated review storage | Groq receives extracted text after consent | Provider and infrastructure retention depend on their settings; users can remove personal details by pasting text instead |
 | Theme, recent searches, cached jobs | Preferences and faster browsing | Device shared preferences / SQLite | No separate third party for local storage | Remain on the device until cleared or app data is removed |
 
 Location permission is optional. Users can search by city without granting it.

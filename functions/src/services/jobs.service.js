@@ -14,6 +14,9 @@ function normalizeJob(document) {
     location: data.location,
     description: data.description,
     requirements: Array.isArray(data.requirements) ? data.requirements : [],
+    experienceLevel: data.experienceLevel || 'Entry-level',
+    workMode: data.workMode || 'On-site',
+    skills: Array.isArray(data.skills) ? data.skills : [],
     employmentType: data.employmentType,
     salary: data.salary ?? null,
     postedAt: data.postedAt?.toDate

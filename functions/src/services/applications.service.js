@@ -46,6 +46,15 @@ function createApplicationsService({
       throw new HttpError(409, 'CONFLICT', 'This job is not open for applications.');
     }
 
+    if (job.deadline != null) {
+      const deadline = typeof job.deadline.toDate === 'function'
+        ? job.deadline.toDate()
+        : new Date(job.deadline);
+      if (Number.isFinite(deadline.getTime()) && deadline.getTime() <= Date.now()) {
+        throw new HttpError(409, 'DEADLINE_PASSED', 'The application deadline has passed.');
+      }
+    }
+
     const applicationRef = firestore
       .collection('applications')
       .doc(`${payload.jobId}_${uid}`);
@@ -116,6 +125,13 @@ function createApplicationsService({
       { merge: true },
     );
 
+    const seekerNotification = firestore.collection('notifications')
+      .doc(`application_${applicationRef.id}_submitted_seeker`);
+    await seekerNotification.set({
+      id: seekerNotification.id, userId: uid, title: 'Application submitted',
+      message: `Your application for ${job.title} was submitted.`,
+      type: 'application_status', isRead: false, createdAt: now,
+    }, { merge: true });
     return serializeApplication(created);
   }
 

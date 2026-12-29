@@ -53,3 +53,14 @@ final notificationsProvider =
     AsyncNotifierProvider<NotificationsNotifier, List<Notification>>(
   NotificationsNotifier.new,
 );
+
+final liveNotificationsProvider = StreamProvider<List<Notification>>((ref) {
+  final userId = ref.watch(app_providers.currentUserIdProvider);
+  if (userId == null) return Stream.value(const []);
+  final repository = ref.watch(notificationRepositoryProvider);
+  if (repository is LiveNotificationRepository) {
+    return (repository as LiveNotificationRepository).watchNotifications(userId);
+  }
+  ref.watch(notificationsProvider);
+  return Stream.fromFuture(repository.getNotifications(userId));
+});

@@ -14,6 +14,9 @@ class JobMapper {
       requirements: (json['requirements'] as List<dynamic>? ?? [])
           .map((item) => item as String)
           .toList(),
+      experienceLevel: json['experienceLevel'] as String? ?? 'Entry-level',
+      workMode: json['workMode'] as String? ?? 'On-site',
+      skills: List<String>.from(json['skills'] as List? ?? const []),
       employmentType: json['employmentType'] as String,
       salary: json['salary'] as String?,
       postedAt: DateTime.parse(json['postedAt'] as String),
@@ -35,6 +38,9 @@ class JobMapper {
       'location': job.location,
       'description': job.description,
       'requirements': job.requirements,
+      'experienceLevel': job.experienceLevel,
+      'workMode': job.workMode,
+      'skills': job.skills,
       'employmentType': job.employmentType,
       'salary': job.salary,
       'postedAt': job.postedAt.toIso8601String(),

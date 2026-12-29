@@ -1,5 +1,6 @@
 import '../../../../core/widgets/data_load_error.dart';
 import 'package:flutter/material.dart';
+import '../../../notifications/presentation/widgets/notification_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -20,6 +21,7 @@ class JobSeekerHomeScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('JobHub'),
         actions: [
+          const NotificationIndicator(),
           IconButton(
             onPressed: () => context.push(RouteNames.nearbyJobsMap),
             icon: const Icon(Icons.map_outlined),

@@ -127,6 +127,12 @@ function createMessagingService({ firestore = defaultFirestore, FieldValue = adm
           type: 'text', isRead: false,
         });
         transaction.update(ref, { lastMessage: content.trim(), lastMessageAt: sentAt });
+        const notification = firestore.collection('notifications').doc();
+        transaction.set(notification, {
+          id: notification.id, userId: receiverId, title: 'New message',
+          message: 'You received a new message.', type: 'message',
+          isRead: false, createdAt: sentAt,
+        });
         return { id: message.id };
       });
     },

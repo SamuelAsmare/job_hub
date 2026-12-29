@@ -1,6 +1,8 @@
 import 'package:job_hub/core/widgets/data_load_error.dart';
 import 'package:job_hub/core/widgets/scrollable_center.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/router/route_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/application.dart';
@@ -21,6 +23,15 @@ class MyApplicationsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(RouteNames.jobSeekerHome);
+            }
+          },
+        ),
         title: const Text('My Applications'),
         centerTitle: true,
       ),
@@ -152,6 +163,18 @@ class _ApplicationCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (application.messagingEnabled) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    context.push(RouteNames.chatPath(application.id)),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('Message employer'),
+              ),
+            ] else ...[
+              const SizedBox(height: 12),
+              const Text('Messaging opens when the employer enables it.'),
+            ],
             if (application.employerFeedback != null &&
                 application.employerFeedback!.isNotEmpty) ...[
               const SizedBox(height: 12),

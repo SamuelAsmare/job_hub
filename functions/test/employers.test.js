@@ -331,6 +331,10 @@ describe('Employer Backend API (/employer)', () => {
           requirements: ['3+ years Flutter', 'Riverpod'],
           employmentType: 'Full-time',
           salary: '45,000 ETB',
+          experienceLevel: 'Entry-level',
+          workMode: 'Remote',
+          skills: ['Testing'],
+          deadline: new Date(Date.now() + 86400000).toISOString(),
         });
 
       assert.equal(res.status, 201);
@@ -371,6 +375,10 @@ describe('Employer Backend API (/employer)', () => {
           description: 'Test mobile and API.',
           requirements: ['Automated testing'],
           employmentType: 'Remote',
+          experienceLevel: 'Entry-level',
+          workMode: 'Remote',
+          skills: ['Testing'],
+          deadline: new Date(Date.now() + 86400000).toISOString(),
         });
 
       assert.equal(res.status, 201);

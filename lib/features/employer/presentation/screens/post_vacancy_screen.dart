@@ -30,9 +30,13 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
   final _descriptionController = TextEditingController();
   final _requirementsController = TextEditingController();
 
+  final _skillsController = TextEditingController();
+  String _experienceLevel = 'Entry-level';
+  String _workMode = 'On-site';
   String _employmentType = 'Full-time';
   double? _latitude;
   double? _longitude;
+  DateTime? _deadline;
   bool _isSaving = false;
   bool _initialized = false;
 
@@ -44,6 +48,7 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     _companyController.dispose();
     _locationController.dispose();
     _salaryController.dispose();
+    _skillsController.dispose();
     _descriptionController.dispose();
     _requirementsController.dispose();
     super.dispose();
@@ -59,14 +64,16 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     _descriptionController.text = job.description;
     _requirementsController.text = job.requirements.join('\n');
     _employmentType = job.employmentType;
+    _experienceLevel = job.experienceLevel;
+    _workMode = job.workMode;
+    _skillsController.text = job.skills.join(', ');
     _latitude = job.latitude;
     _longitude = job.longitude;
+    _deadline = job.deadline?.toLocal();
     _initialized = true;
   }
 
   Future<void> _save() async {
-    if (!_formKey.currentState!.validate()) return;
-
     if (_latitude == null || _longitude == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -77,6 +84,15 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
       );
       return;
     }
+
+    if (_deadline == null || !_deadline!.isAfter(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Select a future application deadline.')),
+      );
+      return;
+    }
+
+    if (!_formKey.currentState!.validate()) return;
 
     final employerId = ref.read(employerIdProvider);
     if (employerId == null || employerId.isEmpty) {
@@ -113,12 +129,19 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
             .map((item) => item.trim())
             .where((item) => item.isNotEmpty)
             .toList(),
+        experienceLevel: _experienceLevel,
+        workMode: _workMode,
+        skills: _skillsController.text
+            .split(',')
+            .map((s) => s.trim())
+            .where((s) => s.isNotEmpty)
+            .toList(),
         employmentType: _employmentType,
         salary: _salaryController.text.trim().isEmpty
             ? null
             : _salaryController.text.trim(),
         postedAt: existing?.postedAt ?? DateTime.now(),
-        deadline: existing?.deadline,
+        deadline: _deadline,
         employerId: employerId,
         latitude: _latitude,
         longitude: _longitude,
@@ -219,6 +242,34 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     setState(() {
       _latitude = selectedLocation.latitude;
       _longitude = selectedLocation.longitude;
+    });
+  }
+
+  Future<void> _selectDeadline() async {
+    final today = DateUtils.dateOnly(DateTime.now());
+    final lastDate = DateTime(today.year + 10, 12, 31);
+    final existingDate =
+        _deadline == null ? null : DateUtils.dateOnly(_deadline!);
+    final selected = await showDatePicker(
+      context: context,
+      initialDate: existingDate != null &&
+              !existingDate.isBefore(today) &&
+              !existingDate.isAfter(lastDate)
+          ? existingDate
+          : today,
+      firstDate: today,
+      lastDate: lastDate,
+    );
+    if (selected == null || !mounted) return;
+    setState(() {
+      _deadline = DateTime(
+        selected.year,
+        selected.month,
+        selected.day,
+        23,
+        59,
+        59,
+      );
     });
   }
 
@@ -359,9 +410,46 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
               },
             ),
             const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _experienceLevel,
+              decoration: const InputDecoration(
+                  labelText: 'Experience Level', border: OutlineInputBorder()),
+              items: const ['Entry-level', 'Mid-level', 'Senior', 'Internship']
+                  .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                  .toList(),
+              onChanged: (v) => setState(() => _experienceLevel = v!),
+            ),
+            const SizedBox(height: 16),
+            DropdownButtonFormField<String>(
+              isExpanded: true,
+              initialValue: _workMode,
+              decoration: const InputDecoration(
+                  labelText: 'Work Mode', border: OutlineInputBorder()),
+              items: const ['On-site', 'Hybrid', 'Remote']
+                  .map((v) => DropdownMenuItem(value: v, child: Text(v)))
+                  .toList(),
+              onChanged: (v) => setState(() => _workMode = v!),
+            ),
+            const SizedBox(height: 16),
+            _field(_skillsController, 'Skills (comma separated)'),
             _field(
                 _salaryController, 'Salary in ETB (optional, e.g. 30,000 Birr)',
                 required: false),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _isSaving ? null : _selectDeadline,
+                    icon: const Icon(Icons.event_outlined),
+                    label: Text(_deadline == null
+                        ? 'Set application deadline (required)'
+                        : 'Deadline: ${MaterialLocalizations.of(context).formatMediumDate(_deadline!)}'),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 16),
             _field(
               _descriptionController,
               'Job Description',

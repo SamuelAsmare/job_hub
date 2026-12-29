@@ -154,10 +154,10 @@ JobHub will use the device's location to help job seekers discover nearby vacanc
 JobHub will provide an AI-generated summary of lengthy job descriptions, highlighting responsibilities, required skills and qualifications.
 
 - User story: US3.
-- AI service: xAI Grok API, accessed through the backend.
+- AI service: Groq API, accessed through the backend.
 - Data sent: Public job title, description and requirements.
-- Recipient: xAI's Grok API service.
-- Personal information, passwords and applicant CVs will not be sent to the AI service.
+- Recipient: Groq's API service.
+- Job summaries use public job details only. An optional, separate resume review sends resume text to Groq after explicit consent. Passwords are never sent to Groq.
 - The application will display the generated summary to the job seeker.
 
 ## 10. Risks
