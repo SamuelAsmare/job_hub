@@ -34,6 +34,8 @@ android/.gradle/
 android/.kotlin/
 android/local.properties
 android/key.properties
+*.jks
+*.keystore
 
 # Operating system files
 .DS_Store
