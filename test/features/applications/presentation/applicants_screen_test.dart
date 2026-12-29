@@ -1,10 +1,30 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:job_hub/core/network/api_client.dart';
 import 'package:job_hub/features/applications/domain/models/application.dart';
 import 'package:job_hub/features/applications/domain/repositories/application_repository.dart';
 import 'package:job_hub/features/applications/presentation/providers/application_provider.dart';
 import 'package:job_hub/features/employer/presentation/screens/applicants_screen.dart';
+import 'package:job_hub/features/profile/data/datasources/profile_remote_data_source.dart';
+import 'package:job_hub/features/profile/presentation/providers/profile_provider.dart';
+
+class _FakeProfileRemoteDataSource extends ProfileRemoteDataSource {
+  _FakeProfileRemoteDataSource()
+      : super(
+          ApiClient(
+            httpClient: MockClient((_) async => http.Response('{}', 404)),
+            tokenProvider: () async => 'test-token',
+            baseUrl: 'https://example.com/api',
+          ),
+        );
+
+  @override
+  Future<Map<String, dynamic>> getSeekerProfileByUserId(String userId) async =>
+      const {};
+}
 
 class FakeApplicationRepository implements ApplicationRepository {
   FakeApplicationRepository({
@@ -80,6 +100,8 @@ void main() {
       ProviderScope(
         overrides: [
           applicationRepositoryProvider.overrideWithValue(repository),
+          profileRemoteDataSourceProvider
+              .overrideWithValue(_FakeProfileRemoteDataSource()),
         ],
         child: const MaterialApp(
           home: ApplicantsScreen(vacancyId: 'job_1'),
@@ -102,6 +124,8 @@ void main() {
       ProviderScope(
         overrides: [
           applicationRepositoryProvider.overrideWithValue(repository),
+          profileRemoteDataSourceProvider
+              .overrideWithValue(_FakeProfileRemoteDataSource()),
         ],
         child: const MaterialApp(
           home: ApplicantsScreen(vacancyId: 'job_1'),
@@ -123,6 +147,8 @@ void main() {
       ProviderScope(
         overrides: [
           applicationRepositoryProvider.overrideWithValue(repository),
+          profileRemoteDataSourceProvider
+              .overrideWithValue(_FakeProfileRemoteDataSource()),
         ],
         child: const MaterialApp(
           home: ApplicantsScreen(vacancyId: 'job_1'),
@@ -142,6 +168,8 @@ void main() {
       ProviderScope(
         overrides: [
           applicationRepositoryProvider.overrideWithValue(repository),
+          profileRemoteDataSourceProvider
+              .overrideWithValue(_FakeProfileRemoteDataSource()),
         ],
         child: const MaterialApp(
           home: ApplicantsScreen(vacancyId: 'job_1'),
