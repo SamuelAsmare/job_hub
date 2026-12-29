@@ -1,18 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/network/api_client.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../data/datasources/profile_remote_data_source.dart';
 import '../../data/repositories/job_seeker_profile_repository_impl.dart';
 import '../../domain/models/job_seeker_profile.dart';
 import '../../domain/repositories/job_seeker_profile_repository.dart';
 import '../../../../core/providers/api_client_provider.dart';
-
-final profileApiClientProvider = Provider<ApiClient>((ref) {
-  final client = ApiClient();
-  ref.onDispose(client.close);
-  return client;
-});
 
 final profileRemoteDataSourceProvider =
     Provider<ProfileRemoteDataSource>((ref) {

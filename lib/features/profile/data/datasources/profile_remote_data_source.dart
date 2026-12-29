@@ -47,11 +47,4 @@ class ProfileRemoteDataSource {
     );
   }
 
-  Future<Map<String, dynamic>> getSeekerProfileByUserId(String userId) async {
-    final response = await _apiClient.get<Map<String, dynamic>>(
-      'profile/seeker/${Uri.encodeComponent(userId)}',
-      decode: (json) => Map<String, dynamic>.from(json as Map),
-    );
-    return response.data;
-  }
 }

@@ -25,7 +25,6 @@ import '../../features/employer/presentation/screens/employer_dashboard_screen.d
 import '../../features/employer/presentation/screens/post_vacancy_screen.dart';
 import '../../features/employer/presentation/screens/vacancy_details_screen.dart';
 
-import '../constants/app_constants.dart';
 import '../providers/app_providers.dart';
 import '../widgets/app_button.dart';
 import '../widgets/empty_state_widget.dart';
@@ -34,6 +33,14 @@ import 'route_names.dart';
 /// Refreshes GoRouter when the application session changes.
 class _RouterRefreshNotifier extends ChangeNotifier {
   void triggerRefresh() => notifyListeners();
+}
+
+String _requireAuthenticatedUserId(WidgetRef ref) {
+  final userId = ref.watch(currentUserIdProvider);
+  if (userId == null) {
+    throw StateError('Authenticated route has no active user ID.');
+  }
+  return userId;
 }
 
 /// Global GoRouter provider.
@@ -264,8 +271,7 @@ GoRouter createAppRouter({
             builder: (context, ref, child) {
               final jobAsync = ref.watch(jobByIdProvider(jobId));
 
-              final applicantId = ref.watch(currentUserIdProvider) ??
-                  AppConstants.defaultSampleUserId;
+              final applicantId = _requireAuthenticatedUserId(ref);
 
               return jobAsync.when(
                 loading: () => const Scaffold(
@@ -306,8 +312,7 @@ GoRouter createAppRouter({
         name: RouteNames.myApplicationsName,
         builder: (context, state) => Consumer(
           builder: (context, ref, child) {
-            final applicantId = ref.watch(currentUserIdProvider) ??
-                AppConstants.defaultSampleUserId;
+            final applicantId = _requireAuthenticatedUserId(ref);
 
             return MyApplicationsScreen(
               applicantId: applicantId,
@@ -374,8 +379,7 @@ GoRouter createAppRouter({
         name: RouteNames.messagesName,
         builder: (context, state) => Consumer(
           builder: (context, ref, child) {
-            final userId = ref.watch(currentUserIdProvider) ??
-                AppConstants.defaultSampleUserId;
+            final userId = _requireAuthenticatedUserId(ref);
 
             return MessagesScreen(userId: userId);
           },
@@ -389,8 +393,7 @@ GoRouter createAppRouter({
           final conversationId = state.pathParameters['conversationId']!;
           return Consumer(
             builder: (context, ref, child) {
-              final userId = ref.watch(currentUserIdProvider) ??
-                  AppConstants.defaultSampleUserId;
+              final userId = _requireAuthenticatedUserId(ref);
               return ChatLoadingScreen(
                 conversationId: conversationId,
                 currentUserId: userId,

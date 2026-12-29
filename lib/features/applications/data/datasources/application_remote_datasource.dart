@@ -1,3 +1,4 @@
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/network/api_client.dart';
 import '../../domain/models/application.dart';
 import '../mappers/application_mapper.dart';
@@ -6,6 +7,29 @@ class ApplicationRemoteDataSource {
   ApplicationRemoteDataSource(this._apiClient);
 
   final ApiClient _apiClient;
+
+  Future<List<Application>> getMyApplications() async {
+    final response = await _apiClient.get<List<Application>>(
+      'applications/me',
+      decode: _decodeApplicationList,
+    );
+    return response.data;
+  }
+
+  Future<Application?> getApplicationById(String applicationId) async {
+    try {
+      final response = await _apiClient.get<Application>(
+        'applications/${Uri.encodeComponent(applicationId)}',
+        decode: (json) => ApplicationMapper.fromJson(
+          Map<String, dynamic>.from(json as Map),
+        ),
+      );
+      return response.data;
+    } on ApiException catch (error) {
+      if (error.type == ApiErrorType.notFound) return null;
+      rethrow;
+    }
+  }
 
   Future<List<Application>> getApplicationsByJob(String jobId) async {
     final response = await _apiClient.get<List<Application>>(
