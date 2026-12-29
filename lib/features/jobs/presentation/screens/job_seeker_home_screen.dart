@@ -1,3 +1,4 @@
+import '../../../../core/widgets/data_load_error.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -95,11 +96,9 @@ class JobSeekerHomeScreen extends ConsumerWidget {
                 padding: EdgeInsets.all(32),
                 child: Center(child: CircularProgressIndicator()),
               ),
-              error: (error, stackTrace) => Padding(
-                padding: const EdgeInsets.all(24),
-                child: Center(
-                  child: Text('Could not load jobs: $error'),
-                ),
+              error: (error, stackTrace) => DataLoadError(
+                error: error,
+                onRetry: () => ref.invalidate(jobsProvider),
               ),
               data: (jobs) {
                 if (jobs.isEmpty) {

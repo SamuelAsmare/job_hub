@@ -145,6 +145,7 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
             child: IconButton(
+              tooltip: 'Back',
               icon: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: 18,
@@ -161,28 +162,30 @@ class SettingsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(width: 16),
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'PREFERENCES',
-                style: TextStyle(
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 1.2,
-                  color: _accentColor(context),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'PREFERENCES',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.bold,
+                    letterSpacing: 1.2,
+                    color: _accentColor(context),
+                  ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                'Settings',
-                style: TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: _titleColor(context),
+                const SizedBox(height: 2),
+                Text(
+                  'Settings',
+                  style: TextStyle(
+                    fontSize: 24,
+                    fontWeight: FontWeight.bold,
+                    color: _titleColor(context),
+                  ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),

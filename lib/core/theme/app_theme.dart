@@ -144,7 +144,8 @@ class AppTheme {
       onSecondary: AppColors.primaryNavy,
       surface: darkSurface,
       onSurface: darkTextPrimary,
-      error: AppColors.error,
+      error: const Color(0xFFFF8A80),
+      onError: darkSurface,
     );
 
     return ThemeData(

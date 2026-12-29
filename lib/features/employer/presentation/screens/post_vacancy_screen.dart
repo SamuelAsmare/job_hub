@@ -134,6 +134,8 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
       }
 
       ref.invalidate(employerVacanciesProvider(employerId));
+      ref.invalidate(jobsProvider);
+      ref.invalidate(jobByIdProvider(saved.id));
       ref.invalidate(
         employerVacancyProvider((
           employerId: employerId,
@@ -170,16 +172,41 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     if (_latitude != null && _longitude != null) {
       initialCenter = LatLng(_latitude!, _longitude!);
     } else {
-      try {
-        final position = await ref.read(currentLocationProvider.future);
-        initialCenter = LatLng(position.latitude, position.longitude);
-      } catch (error) {
-        if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not get your location: $error')),
-        );
-        return;
+      final useDevice = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: const Text('Choose vacancy location'),
+          content: const Text(
+            'Use your device location to center the map, or choose the job location manually.',
+          ),
+          actions: [
+            TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Choose on map')),
+            FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Use device location')),
+          ],
+        ),
+      );
+      if (!mounted || useDevice == null) return;
+      // Start at Addis Ababa when choosing a location manually.
+      var center = const LatLng(9.03, 38.74);
+      if (useDevice) {
+        try {
+          final position = await ref.refresh(currentLocationProvider.future);
+          center = LatLng(position.latitude, position.longitude);
+        } catch (_) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+                content: Text(
+                    'Location unavailable. Choose the job location on the map.')),
+          );
+        }
       }
+      initialCenter = center;
     }
 
     if (!mounted) return;
@@ -307,6 +334,7 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
               ),
             ),
             DropdownButtonFormField<String>(
+              isExpanded: true,
               initialValue: _employmentType,
               decoration: const InputDecoration(
                 labelText: 'Employment Type',
@@ -371,6 +399,7 @@ class _PostVacancyScreenState extends ConsumerState<PostVacancyScreen> {
     return Padding(
       padding: const EdgeInsets.only(bottom: 16),
       child: TextFormField(
+        stylusHandwritingEnabled: false,
         controller: controller,
         maxLines: maxLines,
         decoration: InputDecoration(

@@ -9,6 +9,7 @@ import 'package:job_hub/features/authentication/presentation/providers/auth_prov
 import 'package:job_hub/features/jobs/domain/models/job.dart';
 import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
 import 'package:job_hub/features/messaging/data/datasources/message_local_datasource.dart';
+import 'package:job_hub/features/messaging/data/repositories/message_repository_impl.dart';
 import 'package:job_hub/features/messaging/presentation/providers/message_provider.dart';
 
 void main() {
@@ -48,7 +49,8 @@ void main() {
             ),
           ),
           jobByIdProvider(job.id).overrideWith((ref) async => job),
-          messageLocalDataSourceProvider.overrideWithValue(dataSource),
+          messageRepositoryProvider
+              .overrideWithValue(MessageRepositoryImpl(dataSource)),
         ],
         child: MaterialApp.router(routerConfig: router),
       ),

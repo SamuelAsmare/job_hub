@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/api_exception.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/message.dart';
 import '../providers/message_provider.dart';
-import '../../data/datasources/message_socket_service.dart';
 
 /// Router-compatible entry point: looks up the conversation by [conversationId]
 /// and delegates to [ChatScreen] once loaded.
@@ -31,10 +33,15 @@ class ChatLoadingScreen extends ConsumerWidget {
         body: Center(child: Text('Could not load conversation: $e')),
       ),
       data: (conversations) {
-        final conversation = conversations.firstWhere(
-          (c) => c.id == conversationId,
-          orElse: () => conversations.first,
-        );
+        final conversation =
+            conversations.where((c) => c.id == conversationId).firstOrNull;
+        if (conversation == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Chat')),
+            body:
+                const Center(child: Text('This conversation is unavailable.')),
+          );
+        }
         return ChatScreen(
           conversation: conversation,
           currentUserId: currentUserId,
@@ -63,6 +70,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
 
   bool _isSending = false;
+  bool _refreshing = false;
+  Timer? _refreshTimer;
 
   String get _otherParticipantName {
     final conversation = widget.conversation;
@@ -75,10 +84,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _refreshTimer =
+        Timer.periodic(const Duration(seconds: 10), (_) => _refreshMessages());
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _markMessagesAsRead();
     });
+  }
+
+  Future<void> _refreshMessages() async {
+    if (!mounted || _refreshing) return;
+    _refreshing = true;
+    try {
+      final provider = conversationMessagesProvider(widget.conversation.id);
+      ref.invalidate(provider);
+      await ref.read(provider.future);
+      if (mounted) await _markMessagesAsRead();
+    } catch (_) {
+      // The message view shows connection and permission errors.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> _markMessagesAsRead() async {
@@ -178,6 +204,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -195,7 +222,6 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
       ),
       body: Column(
         children: [
-          const _ConnectionStatus(),
           Expanded(
             child: messagesAsync.when(
               loading: () => const Center(
@@ -205,7 +231,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Could not load messages.'),
+                    Text(error is ApiException &&
+                            error.type == ApiErrorType.forbidden
+                        ? 'Messaging is disabled for this application.'
+                        : 'Could not load messages.'),
                     TextButton(
                       onPressed: () {
                         ref.invalidate(
@@ -246,73 +275,14 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
               },
             ),
           ),
-          _MessageInput(
-            controller: _messageController,
-            isSending: _isSending,
-            onSend: _sendMessage,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ConnectionStatus extends ConsumerWidget {
-  const _ConnectionStatus();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final connectionAsync = ref.watch(socketConnectionStateProvider);
-    final theme = Theme.of(context);
-
-    final state = connectionAsync.when(
-      data: (state) => state,
-      loading: () => SocketConnectionState.disconnected,
-      error: (error, stackTrace) => SocketConnectionState.error,
-    );
-
-    final (label, color, icon) = switch (state) {
-      SocketConnectionState.connecting => (
-          'Connecting...',
-          Colors.orange,
-          Icons.sync,
-        ),
-      SocketConnectionState.connected => (
-          'Connected',
-          Colors.green,
-          Icons.wifi,
-        ),
-      SocketConnectionState.disconnected => (
-          'Not connected',
-          Colors.grey,
-          Icons.wifi_off,
-        ),
-      SocketConnectionState.error => (
-          'Connection error',
-          theme.colorScheme.error,
-          Icons.error_outline,
-        ),
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 8,
-      ),
-      color: color.withValues(alpha: 0.08),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          if (!(messagesAsync.error is ApiException &&
+              (messagesAsync.error as ApiException).type ==
+                  ApiErrorType.forbidden))
+            _MessageInput(
+              controller: _messageController,
+              isSending: _isSending,
+              onSend: _sendMessage,
             ),
-          ),
         ],
       ),
     );

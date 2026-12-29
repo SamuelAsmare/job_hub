@@ -78,6 +78,11 @@ void main() {
 
 class _UnavailableJobRemoteDataSource implements JobRemoteDataSource {
   @override
+  Future<List<Job>> getJobsByLocation(String location) async {
+    throw StateError('Remote jobs API unavailable in repository unit tests.');
+  }
+
+  @override
   Future<List<Job>> getJobs() async {
     throw StateError('Remote jobs API unavailable in repository unit tests.');
   }

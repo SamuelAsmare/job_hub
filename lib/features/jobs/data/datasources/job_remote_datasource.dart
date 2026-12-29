@@ -69,6 +69,10 @@ class JobRemoteDataSource {
     return _getJobs(filters: {'q': query});
   }
 
+  Future<List<Job>> getJobsByLocation(String location) {
+    return _getJobs(filters: {'location': location});
+  }
+
   Future<List<Job>> getNearbyJobs({
     required double latitude,
     required double longitude,

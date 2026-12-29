@@ -489,6 +489,7 @@ mixin _$Application {
   String get companyName;
   String get applicantId;
   String get employerId;
+  bool get messagingEnabled;
   String get cvReference;
   String get cvFileName;
   String get coverLetter;
@@ -521,6 +522,8 @@ mixin _$Application {
                 other.applicantId == _this.applicantId) &&
             (identical(other.employerId, _this.employerId) ||
                 other.employerId == _this.employerId) &&
+            (identical(other.messagingEnabled, _this.messagingEnabled) ||
+                other.messagingEnabled == _this.messagingEnabled) &&
             (identical(other.cvReference, _this.cvReference) ||
                 other.cvReference == _this.cvReference) &&
             (identical(other.cvFileName, _this.cvFileName) ||
@@ -548,6 +551,7 @@ mixin _$Application {
         _this.companyName,
         _this.applicantId,
         _this.employerId,
+        _this.messagingEnabled,
         _this.cvReference,
         _this.cvFileName,
         _this.coverLetter,
@@ -560,7 +564,7 @@ mixin _$Application {
   @override
   String toString() {
     final _this = this as Application;
-    return 'Application(id: ${_this.id}, jobId: ${_this.jobId}, jobTitle: ${_this.jobTitle}, companyName: ${_this.companyName}, applicantId: ${_this.applicantId}, employerId: ${_this.employerId}, cvReference: ${_this.cvReference}, cvFileName: ${_this.cvFileName}, coverLetter: ${_this.coverLetter}, appliedAt: ${_this.appliedAt}, status: ${_this.status}, aiReview: ${_this.aiReview}, employerFeedback: ${_this.employerFeedback})';
+    return 'Application(id: ${_this.id}, jobId: ${_this.jobId}, jobTitle: ${_this.jobTitle}, companyName: ${_this.companyName}, applicantId: ${_this.applicantId}, employerId: ${_this.employerId}, messagingEnabled: ${_this.messagingEnabled}, cvReference: ${_this.cvReference}, cvFileName: ${_this.cvFileName}, coverLetter: ${_this.coverLetter}, appliedAt: ${_this.appliedAt}, status: ${_this.status}, aiReview: ${_this.aiReview}, employerFeedback: ${_this.employerFeedback})';
   }
 }
 
@@ -577,6 +581,7 @@ abstract mixin class $ApplicationCopyWith<$Res> {
       String companyName,
       String applicantId,
       String employerId,
+      bool messagingEnabled,
       String cvReference,
       String cvFileName,
       String coverLetter,
@@ -606,6 +611,7 @@ class _$ApplicationCopyWithImpl<$Res> implements $ApplicationCopyWith<$Res> {
     Object? companyName = null,
     Object? applicantId = null,
     Object? employerId = null,
+    Object? messagingEnabled = null,
     Object? cvReference = null,
     Object? cvFileName = null,
     Object? coverLetter = null,
@@ -639,6 +645,10 @@ class _$ApplicationCopyWithImpl<$Res> implements $ApplicationCopyWith<$Res> {
           ? _self.employerId
           : employerId // ignore: cast_nullable_to_non_nullable
               as String,
+      messagingEnabled: null == messagingEnabled
+          ? _self.messagingEnabled
+          : messagingEnabled // ignore: cast_nullable_to_non_nullable
+              as bool,
       cvReference: null == cvReference
           ? _self.cvReference
           : cvReference // ignore: cast_nullable_to_non_nullable
@@ -785,6 +795,7 @@ extension ApplicationPatterns on Application {
             String companyName,
             String applicantId,
             String employerId,
+            bool messagingEnabled,
             String cvReference,
             String cvFileName,
             String coverLetter,
@@ -805,6 +816,7 @@ extension ApplicationPatterns on Application {
             _that.companyName,
             _that.applicantId,
             _that.employerId,
+            _that.messagingEnabled,
             _that.cvReference,
             _that.cvFileName,
             _that.coverLetter,
@@ -839,6 +851,7 @@ extension ApplicationPatterns on Application {
             String companyName,
             String applicantId,
             String employerId,
+            bool messagingEnabled,
             String cvReference,
             String cvFileName,
             String coverLetter,
@@ -858,6 +871,7 @@ extension ApplicationPatterns on Application {
             _that.companyName,
             _that.applicantId,
             _that.employerId,
+            _that.messagingEnabled,
             _that.cvReference,
             _that.cvFileName,
             _that.coverLetter,
@@ -891,6 +905,7 @@ extension ApplicationPatterns on Application {
             String companyName,
             String applicantId,
             String employerId,
+            bool messagingEnabled,
             String cvReference,
             String cvFileName,
             String coverLetter,
@@ -910,6 +925,7 @@ extension ApplicationPatterns on Application {
             _that.companyName,
             _that.applicantId,
             _that.employerId,
+            _that.messagingEnabled,
             _that.cvReference,
             _that.cvFileName,
             _that.coverLetter,
@@ -933,6 +949,7 @@ class _Application implements Application {
       required this.companyName,
       required this.applicantId,
       this.employerId = '',
+      this.messagingEnabled = false,
       required this.cvReference,
       required this.cvFileName,
       required this.coverLetter,
@@ -954,6 +971,9 @@ class _Application implements Application {
   @override
   @JsonKey()
   final String employerId;
+  @override
+  @JsonKey()
+  final bool messagingEnabled;
   @override
   final String cvReference;
   @override
@@ -993,6 +1013,8 @@ class _Application implements Application {
                 other.applicantId == applicantId) &&
             (identical(other.employerId, employerId) ||
                 other.employerId == employerId) &&
+            (identical(other.messagingEnabled, messagingEnabled) ||
+                other.messagingEnabled == messagingEnabled) &&
             (identical(other.cvReference, cvReference) ||
                 other.cvReference == cvReference) &&
             (identical(other.cvFileName, cvFileName) ||
@@ -1018,6 +1040,7 @@ class _Application implements Application {
         companyName,
         applicantId,
         employerId,
+        messagingEnabled,
         cvReference,
         cvFileName,
         coverLetter,
@@ -1029,7 +1052,7 @@ class _Application implements Application {
 
   @override
   String toString() {
-    return 'Application(id: $id, jobId: $jobId, jobTitle: $jobTitle, companyName: $companyName, applicantId: $applicantId, employerId: $employerId, cvReference: $cvReference, cvFileName: $cvFileName, coverLetter: $coverLetter, appliedAt: $appliedAt, status: $status, aiReview: $aiReview, employerFeedback: $employerFeedback)';
+    return 'Application(id: $id, jobId: $jobId, jobTitle: $jobTitle, companyName: $companyName, applicantId: $applicantId, employerId: $employerId, messagingEnabled: $messagingEnabled, cvReference: $cvReference, cvFileName: $cvFileName, coverLetter: $coverLetter, appliedAt: $appliedAt, status: $status, aiReview: $aiReview, employerFeedback: $employerFeedback)';
   }
 }
 
@@ -1048,6 +1071,7 @@ abstract mixin class _$ApplicationCopyWith<$Res>
       String companyName,
       String applicantId,
       String employerId,
+      bool messagingEnabled,
       String cvReference,
       String cvFileName,
       String coverLetter,
@@ -1078,6 +1102,7 @@ class __$ApplicationCopyWithImpl<$Res> implements _$ApplicationCopyWith<$Res> {
     Object? companyName = null,
     Object? applicantId = null,
     Object? employerId = null,
+    Object? messagingEnabled = null,
     Object? cvReference = null,
     Object? cvFileName = null,
     Object? coverLetter = null,
@@ -1111,6 +1136,10 @@ class __$ApplicationCopyWithImpl<$Res> implements _$ApplicationCopyWith<$Res> {
           ? _self.employerId
           : employerId // ignore: cast_nullable_to_non_nullable
               as String,
+      messagingEnabled: null == messagingEnabled
+          ? _self.messagingEnabled
+          : messagingEnabled // ignore: cast_nullable_to_non_nullable
+              as bool,
       cvReference: null == cvReference
           ? _self.cvReference
           : cvReference // ignore: cast_nullable_to_non_nullable

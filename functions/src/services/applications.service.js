@@ -23,6 +23,7 @@ function serializeApplication(doc) {
     coverLetter: data.coverLetter,
     appliedAt: toIsoString(data.appliedAt),
     status: data.status || 'pending',
+    messagingEnabled: data.messagingEnabled === true,
     aiReview: data.aiReview ?? null,
     employerFeedback: data.employerFeedback ?? null,
     updatedAt: toIsoString(data.updatedAt),
