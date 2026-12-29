@@ -1,20 +1,13 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:geolocator/geolocator.dart';
 
-import '../../../../core/network/api_client.dart';
+import '../../../../core/providers/api_client_provider.dart' as core;
 import '../../data/datasources/job_local_datasource.dart';
 import '../../data/datasources/job_remote_datasource.dart';
 import '../../data/repositories/job_repository_impl.dart';
 import '../../data/services/location_service.dart';
 import '../../domain/models/job.dart';
 import '../../domain/repositories/job_repository.dart';
-
-// Provides the API client for public REST requests.
-final apiClientProvider = Provider<ApiClient>((ref) {
-  final client = ApiClient();
-  ref.onDispose(client.close);
-  return client;
-});
 
 // Provides the location service.
 final locationServiceProvider = Provider<LocationService>((ref) {
@@ -34,7 +27,7 @@ final jobLocalDataSourceProvider = Provider<JobLocalDataSource>((ref) {
 
 // Provides the remote data source.
 final jobRemoteDataSourceProvider = Provider<JobRemoteDataSource>((ref) {
-  final apiClient = ref.watch(apiClientProvider);
+  final apiClient = ref.watch(core.apiClientProvider);
   return JobRemoteDataSource(apiClient);
 });
 

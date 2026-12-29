@@ -14,7 +14,7 @@ final aiSummaryHttpClientProvider = Provider<http.Client>((ref) {
 
 final aiSummaryRepositoryProvider = Provider<AiSummaryRepository>((ref) {
   final client = ref.watch(aiSummaryHttpClientProvider);
-  const baseUrl = ApiClient.defaultBaseUrl;
+  final baseUrl = ApiClient.defaultBaseUrl;
   return AiSummaryRepositoryImpl(
     baseUrl: baseUrl,
     client: client,

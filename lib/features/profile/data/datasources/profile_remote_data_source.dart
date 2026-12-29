@@ -46,4 +46,5 @@ class ProfileRemoteDataSource {
       decode: (json) => Map<String, dynamic>.from(json as Map),
     );
   }
+
 }

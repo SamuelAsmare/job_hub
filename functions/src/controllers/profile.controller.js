@@ -33,18 +33,21 @@ function createProfileController(profileService) {
 
   async function getSeekerProfileByUserId(req, res, next) {
     try {
-      const result = await profileService.getSeekerProfileByUserId(
+      const result = await profileService.getSeekerProfileForViewer(
         req.user,
         req.params.userId,
       );
-
       return res.json({ success: true, data: result });
     } catch (error) {
       return next(error);
     }
   }
 
-  return { getSeekerProfile, getSeekerProfileByUserId, updateSeekerProfile };
+  return {
+    getSeekerProfile,
+    updateSeekerProfile,
+    getSeekerProfileByUserId,
+  };
 }
 
 module.exports = { createProfileController };

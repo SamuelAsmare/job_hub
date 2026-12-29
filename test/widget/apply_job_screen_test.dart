@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+import 'package:job_hub/core/network/api_client.dart';
+import 'package:job_hub/core/providers/api_client_provider.dart';
 import 'package:job_hub/features/applications/presentation/screens/apply_job_screen.dart';
 import 'package:job_hub/features/applications/presentation/widgets/resume_review_dialog.dart';
 import 'package:job_hub/features/applications/domain/models/resume_review_result.dart';
@@ -25,6 +29,18 @@ void main() {
 
   Widget createTestApp() {
     return ProviderScope(
+      overrides: [
+        apiClientProvider.overrideWith((ref) {
+          final client = ApiClient(
+            baseUrl: 'https://example.com/api',
+            httpClient: MockClient(
+              (_) async => http.Response('{}', 500),
+            ),
+          );
+          ref.onDispose(client.close);
+          return client;
+        }),
+      ],
       child: MaterialApp(
         home: ApplyJobScreen(
           job: testJob,

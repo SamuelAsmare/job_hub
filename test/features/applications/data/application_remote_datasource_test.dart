@@ -5,6 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:job_hub/core/network/api_client.dart';
 import 'package:job_hub/features/applications/data/datasources/application_remote_datasource.dart';
+import 'package:job_hub/features/applications/data/datasources/application_local_datasource.dart';
+import 'package:job_hub/features/applications/data/repositories/application_repository_impl.dart';
 import 'package:job_hub/features/applications/domain/models/application.dart';
 
 void main() {
@@ -52,6 +54,63 @@ void main() {
     expect(applications, hasLength(1));
     expect(applications.first.employerId, 'emp_1');
     expect(applications.first.applicantId, 'seeker_1');
+  });
+
+  test('loads the signed-in user applications from the backend', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/applications/me');
+      expect(request.headers['Authorization'], 'Bearer test-token');
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': [applicationJson()],
+        }),
+        200,
+      );
+    });
+    final remoteDataSource = ApplicationRemoteDataSource(
+      ApiClient(
+        httpClient: client,
+        tokenProvider: () async => 'test-token',
+        baseUrl: 'https://example.com/api',
+      ),
+    );
+    final repository = ApplicationRepositoryImpl(
+      ApplicationLocalDataSource(initialApplications: const []),
+      remoteDataSource: remoteDataSource,
+    );
+
+    final applications =
+        await repository.getApplicationsByApplicant('seeker_1');
+
+    expect(applications, hasLength(1));
+    expect(applications.single.id, 'job_1_seeker_1');
+  });
+
+  test('loads an application by ID from the backend', () async {
+    final client = MockClient((request) async {
+      expect(request.method, 'GET');
+      expect(request.url.path, '/api/applications/job_1_seeker_1');
+      return http.Response(
+        jsonEncode({
+          'success': true,
+          'data': applicationJson(),
+        }),
+        200,
+      );
+    });
+    final dataSource = ApplicationRemoteDataSource(
+      ApiClient(
+        httpClient: client,
+        tokenProvider: () async => 'test-token',
+        baseUrl: 'https://example.com/api',
+      ),
+    );
+
+    final application = await dataSource.getApplicationById('job_1_seeker_1');
+
+    expect(application?.id, 'job_1_seeker_1');
   });
 
   test('submits and maps a new application', () async {

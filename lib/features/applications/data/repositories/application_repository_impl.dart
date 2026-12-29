@@ -13,6 +13,9 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
 
   @override
   Future<List<Application>> getApplications() {
+    if (_remoteDataSource != null) {
+      return _remoteDataSource.getMyApplications();
+    }
     return _dataSource.getApplications();
   }
 
@@ -43,27 +46,28 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
   @override
   Future<bool> hasAlreadyApplied(String jobId, String applicantId) {
     if (_remoteDataSource != null) {
-      return _remoteDataSource.getMyApplications().then(
-            (items) => items
-                .any((a) => a.jobId == jobId && a.applicantId == applicantId),
-          );
+      return _remoteDataSource
+          .getMyApplications()
+          .then((applications) => applications.any(
+                (application) => application.jobId == jobId,
+              ));
     }
     return _dataSource.hasAlreadyApplied(jobId, applicantId);
   }
 
   @override
   Future<void> submitApplication(Application application) async {
+    if (_remoteDataSource != null) {
+      await _remoteDataSource.submitApplication(application);
+      return;
+    }
     if (await hasAlreadyApplied(application.jobId, application.applicantId)) {
       throw DuplicateApplicationException(
         jobId: application.jobId,
         applicantId: application.applicantId,
       );
     }
-    if (_remoteDataSource != null) {
-      await _remoteDataSource.submitApplication(application);
-    } else {
-      await _dataSource.addApplication(application);
-    }
+    await _dataSource.addApplication(application);
   }
 
   @override
