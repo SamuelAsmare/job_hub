@@ -1,10 +1,13 @@
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
-
 import 'firebase_options.dart';
 import 'core/constants/app_constants.dart';
+import 'core/config/app_environment.dart';
 import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
@@ -12,9 +15,30 @@ import 'core/theme/app_theme.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
+  final androidBuildEnvironment =
+      defaultTargetPlatform == TargetPlatform.android
+          ? await const MethodChannel('com.smny.job_hub/environment')
+              .invokeMethod<String>('getEnvironment')
+          : null;
+  if (defaultTargetPlatform == TargetPlatform.android &&
+      androidBuildEnvironment == null) {
+    throw StateError('Unable to determine the Android build flavor.');
+  }
+  AppEnvironment.validate(androidBuildEnvironment: androidBuildEnvironment);
+
   await Firebase.initializeApp(
-    options: DefaultFirebaseOptions.currentPlatform,
+    options: defaultTargetPlatform == TargetPlatform.android &&
+            !(AppEnvironment.isDevelopment &&
+                AppEnvironment.useFirebaseEmulators)
+        ? null
+        : DefaultFirebaseOptions.currentPlatform,
   );
+
+  if (AppEnvironment.useFirebaseEmulators) {
+    final host = AppEnvironment.firebaseEmulatorHost;
+    await FirebaseAuth.instance.useAuthEmulator(host, 9099);
+    FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+  }
 
   runApp(
     const ProviderScope(

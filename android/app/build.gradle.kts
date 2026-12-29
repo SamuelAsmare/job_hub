@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -5,6 +7,12 @@ plugins {
     // END: FlutterFire Configuration
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+val keyPropertiesFile = rootProject.file("key.properties")
+val keyProperties = Properties()
+if (keyPropertiesFile.isFile) {
+    keyPropertiesFile.inputStream().use { keyProperties.load(it) }
 }
 
 android {
@@ -32,11 +40,47 @@ android {
         versionName = flutter.versionName
     }
 
+    flavorDimensions += "env"
+    productFlavors {
+        create("development") {
+            dimension = "env"
+            applicationId = "com.smny.job_hub.dev"
+            resValue("string", "app_name", "JobHub Dev")
+        }
+        create("production") {
+            dimension = "env"
+            applicationId = "com.smny.job_hub"
+            resValue("string", "app_name", "JobHub")
+        }
+    }
+
+    if (keyPropertiesFile.isFile) {
+        signingConfigs {
+            create("release") {
+                val storeFilePath = keyProperties.getProperty("storeFile")
+                    ?: throw GradleException("android/key.properties must define storeFile.")
+                keyAlias = keyProperties.getProperty("keyAlias")
+                    ?: throw GradleException("android/key.properties must define keyAlias.")
+                keyPassword = keyProperties.getProperty("keyPassword")
+                    ?: throw GradleException("android/key.properties must define keyPassword.")
+                storePassword = keyProperties.getProperty("storePassword")
+                    ?: throw GradleException("android/key.properties must define storePassword.")
+                val releaseStoreFile = rootProject.file(storeFilePath)
+                storeFile = releaseStoreFile
+                if (!releaseStoreFile.isFile) {
+                    throw GradleException("The keystore specified in android/key.properties does not exist.")
+                }
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = if (keyPropertiesFile.isFile) {
+                signingConfigs.getByName("release")
+            } else {
+                null
+            }
         }
     }
 }

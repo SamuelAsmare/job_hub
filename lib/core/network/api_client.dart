@@ -6,6 +6,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
 import '../constants/app_constants.dart';
+import '../config/app_environment.dart';
 import '../errors/api_exception.dart';
 import 'api_response.dart';
 
@@ -25,10 +26,7 @@ class ApiClient {
         _timeout = timeout ??
             const Duration(seconds: AppConstants.networkTimeoutSeconds);
 
-  static const String defaultBaseUrl = String.fromEnvironment(
-    'API_BASE_URL',
-    defaultValue: 'http://10.0.2.2:5001/jobhub-smny/us-central1/api',
-  );
+  static String get defaultBaseUrl => AppEnvironment.apiBaseUrl;
 
   final http.Client _httpClient;
   final bool _ownsHttpClient;
