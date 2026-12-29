@@ -18,7 +18,7 @@ final locationServiceProvider = Provider<LocationService>((ref) {
 final currentLocationProvider = FutureProvider<Position>((ref) {
   final locationService = ref.watch(locationServiceProvider);
   return locationService.getCurrentLocation();
-});
+}, retry: (count, error) => null);
 
 // Provides the local data source.
 final jobLocalDataSourceProvider = Provider<JobLocalDataSource>((ref) {
@@ -102,6 +102,10 @@ final jobSearchProvider =
   return repository.searchJobs(query);
 });
 
+final cityJobsProvider = FutureProvider.family<List<Job>, String>((ref, city) {
+  return ref.watch(jobRemoteDataSourceProvider).getJobsByLocation(city);
+}, retry: (count, error) => null);
+
 /// Manages the active search query string.
 class JobSearchQueryNotifier extends Notifier<String> {
   @override
@@ -123,18 +127,17 @@ final jobsByEmployerProvider =
   return repository.getJobsByEmployer(employerId);
 });
 
-/// Provides nearby jobs using the user's current device location.
+/// Provides nearby jobs around the selected map center.
 final nearbyJobsProvider =
-    FutureProvider.family<List<Job>, double>((ref, radiusInKm) async {
-  final position = await ref.watch(currentLocationProvider.future);
+    FutureProvider.family<List<Job>, NearbyJobsParams>((ref, params) async {
   final repository = ref.watch(jobRepositoryProvider);
 
   return repository.getNearbyJobs(
-    latitude: position.latitude,
-    longitude: position.longitude,
-    radiusInKm: radiusInKm,
+    latitude: params.latitude,
+    longitude: params.longitude,
+    radiusInKm: params.radiusInKm,
   );
-});
+}, retry: (count, error) => null);
 
 /// Holds the parameters required to search for nearby jobs.
 class NearbyJobsParams {
@@ -147,4 +150,15 @@ class NearbyJobsParams {
     required this.longitude,
     required this.radiusInKm,
   });
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NearbyJobsParams &&
+          latitude == other.latitude &&
+          longitude == other.longitude &&
+          radiusInKm == other.radiusInKm;
+
+  @override
+  int get hashCode => Object.hash(latitude, longitude, radiusInKm);
 }

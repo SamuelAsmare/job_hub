@@ -16,19 +16,13 @@ class ApplicationRemoteDataSource {
     return response.data;
   }
 
-  Future<Application?> getApplicationById(String applicationId) async {
-    try {
-      final response = await _apiClient.get<Application>(
-        'applications/${Uri.encodeComponent(applicationId)}',
-        decode: (json) => ApplicationMapper.fromJson(
-          Map<String, dynamic>.from(json as Map),
-        ),
-      );
-      return response.data;
-    } on ApiException catch (error) {
-      if (error.type == ApiErrorType.notFound) return null;
-      rethrow;
-    }
+  Future<Application> getApplicationById(String id) async {
+    final response = await _apiClient.get<Application>(
+      'applications/${Uri.encodeComponent(id)}',
+      decode: (json) =>
+          ApplicationMapper.fromJson(Map<String, dynamic>.from(json as Map)),
+    );
+    return response.data;
   }
 
   Future<List<Application>> getApplicationsByJob(String jobId) async {

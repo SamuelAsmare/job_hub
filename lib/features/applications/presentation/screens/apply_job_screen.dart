@@ -3,9 +3,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/router/route_names.dart';
 import '../../../jobs/domain/models/job.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../domain/models/application.dart';
+import '../../../../core/providers/api_client_provider.dart';
+import '../../data/datasources/resume_review_remote_data_source.dart';
+import '../widgets/resume_review_dialog.dart';
 import '../providers/application_provider.dart';
 
 class ApplyJobScreen extends ConsumerStatefulWidget {
@@ -74,35 +78,49 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
     }
   }
 
-  Future<void> _requestAiReview() async {
-    if (_selectedCv == null && _activeSavedCvUrl() == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please select your CV first.')),
-      );
-      return;
-    }
+  Future<void> _reviewResume() async {
+    final selected = _selectedCv;
+    final source = ResumeReviewRemoteDataSource(ref.read(apiClientProvider));
+    String limit(String value, int max) =>
+        value.length > max ? value.substring(0, max) : value;
 
-    setState(() {
-      _isRequestingAiReview = true;
-    });
-
-    // AI review needs a real backend service.
-    // We do not generate fake feedback or expose API keys in Flutter.
-    await Future<void>.delayed(Duration.zero);
-
-    if (!mounted) return;
-
-    setState(() {
-      _isRequestingAiReview = false;
-    });
-
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'AI review is not connected yet. You can still submit your application.',
+    setState(() => _isRequestingAiReview = true);
+    try {
+      await showDialog<void>(
+        context: context,
+        builder: (_) => ResumeReviewDialog(
+          fileName: selected?.name,
+          onReview: (text) async {
+            List<int>? bytes;
+            String? type;
+            if (text == null && selected != null) {
+              const maxBytes = 2 * 1024 * 1024;
+              final size = selected.lengthSync() ?? await selected.length();
+              if (size == null) {
+                throw const FormatException('File could not be read.');
+              }
+              if (size > maxBytes) {
+                throw const FormatException('File exceeds 2 MB.');
+              }
+              type = selected.extension?.toLowerCase();
+              bytes = await selected.readAsBytes();
+              if (bytes.length > maxBytes) {
+                throw const FormatException('File exceeds 2 MB.');
+              }
+            }
+            return source.reviewResume(
+              resumeText: text,
+              documentBytes: bytes,
+              documentType: type,
+              jobTitle: limit(widget.job.title, 180),
+              jobDescription: limit(widget.job.description, 5000),
+            );
+          },
         ),
-      ),
-    );
+      );
+    } finally {
+      if (mounted) setState(() => _isRequestingAiReview = false);
+    }
   }
 
   Future<void> _submitApplication() async {
@@ -175,7 +193,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
 
       final router = GoRouter.maybeOf(context);
       if (router != null) {
-        if (router.canPop()) router.pop(true);
+        router.go(RouteNames.myApplications);
       } else {
         Navigator.of(context).pop(true);
       }
@@ -271,22 +289,16 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
                 ),
               ],
               const SizedBox(height: 20),
-              Text(
-                'AI Resume Review (Optional)',
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
-              const SizedBox(height: 8),
-              const Text(
-                'Get suggestions about your CV before submitting. '
-                'This feature will be available when the AI backend is connected.',
-              ),
-              const SizedBox(height: 10),
               OutlinedButton.icon(
                 onPressed: _isSubmitting || _isRequestingAiReview
                     ? null
-                    : _requestAiReview,
+                    : _reviewResume,
                 icon: const Icon(Icons.auto_awesome),
-                label: const Text('Review my CV with AI'),
+                label: const Text('AI resume review'),
+              ),
+              Text(
+                'Get feedback on your selected CV (up to 2 MB), or paste resume text.',
+                style: Theme.of(context).textTheme.bodySmall,
               ),
               const SizedBox(height: 24),
               Text(

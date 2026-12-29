@@ -46,11 +46,10 @@ class ApplicationRepositoryImpl implements ApplicationRepository {
   @override
   Future<bool> hasAlreadyApplied(String jobId, String applicantId) {
     if (_remoteDataSource != null) {
-      return _remoteDataSource
-          .getMyApplications()
-          .then((applications) => applications.any(
-                (application) => application.jobId == jobId,
-              ));
+      return _remoteDataSource.getMyApplications().then(
+            (items) => items
+                .any((a) => a.jobId == jobId && a.applicantId == applicantId),
+          );
     }
     return _dataSource.hasAlreadyApplied(jobId, applicantId);
   }

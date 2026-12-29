@@ -11,7 +11,7 @@ class AppColors {
   // Text Colors
   static const Color textPrimary = Color(0xFF14264F);
   static const Color textSecondary = Color(0xFF536584);
-  static const Color textMuted = Color(0xFF7485A3);
+  static const Color textMuted = Color(0xFF596B88);
 
   // Border & Surface Colors
   static const Color borderLight = Color(0xFFD6E2F5);
@@ -20,7 +20,7 @@ class AppColors {
 
   // Status Colors
   static const Color success = Color(0xFF4CAF50);
-  static const Color error = Color(0xFFE53935);
+  static const Color error = Color(0xFFC62828);
   static const Color warning = Color(0xFFFFA000);
   static const Color info = Color(0xFF286BE8);
 

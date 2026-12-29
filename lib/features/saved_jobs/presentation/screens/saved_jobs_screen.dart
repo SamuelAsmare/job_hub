@@ -1,3 +1,4 @@
+import 'package:job_hub/core/widgets/scrollable_center.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -183,79 +184,76 @@ class SavedJobsScreen extends ConsumerWidget {
 
   Widget _buildEmptyState(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                shape: BoxShape.circle,
-                border: Border.all(color: colors.outlineVariant, width: 1.5),
-              ),
-              child: Icon(
-                Icons.bookmark_border_rounded,
-                color: colors.onPrimaryContainer,
-                size: 38,
-              ),
+    return ScrollableCenter(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              shape: BoxShape.circle,
+              border: Border.all(color: colors.outlineVariant, width: 1.5),
             ),
-            const SizedBox(height: 24),
-            Text(
-              'No Saved Jobs Yet',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: colors.onSurface,
-              ),
+            child: Icon(
+              Icons.bookmark_border_rounded,
+              color: colors.onPrimaryContainer,
+              size: 38,
             ),
-            const SizedBox(height: 10),
-            Text(
-              'Bookmark job openings while browsing to keep track of opportunities and apply whenever you are ready.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                color: colors.onSurfaceVariant,
-                height: 1.5,
-              ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'No Saved Jobs Yet',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 20,
+              fontWeight: FontWeight.bold,
+              color: colors.onSurface,
             ),
-            const SizedBox(height: 28),
-            SizedBox(
-              height: 46,
-              child: ElevatedButton.icon(
-                onPressed: () {
-                  final router = GoRouter.maybeOf(context);
-                  if (router != null) {
-                    router.push(RouteNames.jobSearch);
-                  } else {
-                    Navigator.of(context).maybePop();
-                  }
-                },
-                icon: const Icon(Icons.search_rounded, size: 18),
-                label: const Text(
-                  'Explore Jobs',
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: colors.primary,
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  padding: const EdgeInsets.symmetric(horizontal: 20),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            'Bookmark job openings while browsing to keep track of opportunities and apply whenever you are ready.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              color: colors.onSurfaceVariant,
+              height: 1.5,
+            ),
+          ),
+          const SizedBox(height: 28),
+          SizedBox(
+            height: 46,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                final router = GoRouter.maybeOf(context);
+                if (router != null) {
+                  router.push(RouteNames.jobSearch);
+                } else {
+                  Navigator.of(context).maybePop();
+                }
+              },
+              icon: const Icon(Icons.search_rounded, size: 18),
+              label: const Text(
+                'Explore Jobs',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.bold,
                 ),
               ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: colors.primary,
+                foregroundColor: Colors.white,
+                elevation: 0,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+              ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

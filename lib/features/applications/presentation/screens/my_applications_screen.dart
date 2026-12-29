@@ -1,4 +1,8 @@
+import 'package:job_hub/core/widgets/data_load_error.dart';
+import 'package:job_hub/core/widgets/scrollable_center.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import '../../../../core/router/route_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/models/application.dart';
@@ -19,6 +23,15 @@ class MyApplicationsScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: BackButton(
+          onPressed: () {
+            if (context.canPop()) {
+              context.pop();
+            } else {
+              context.go(RouteNames.jobSeekerHome);
+            }
+          },
+        ),
         title: const Text('My Applications'),
         centerTitle: true,
       ),
@@ -26,27 +39,14 @@ class MyApplicationsScreen extends ConsumerWidget {
         loading: () => const Center(
           child: CircularProgressIndicator(),
         ),
-        error: (error, stackTrace) => Center(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              const Icon(Icons.error_outline, size: 48),
-              const SizedBox(height: 12),
-              const Text('Could not load your applications.'),
-              TextButton(
-                onPressed: () {
-                  ref.invalidate(
-                    applicationsByApplicantProvider(applicantId),
-                  );
-                },
-                child: const Text('Try again'),
-              ),
-            ],
-          ),
+        error: (error, stackTrace) => DataLoadError(
+          error: error,
+          onRetry: () =>
+              ref.invalidate(applicationsByApplicantProvider(applicantId)),
         ),
         data: (applications) {
           if (applications.isEmpty) {
-            return const Center(
+            return const ScrollableCenter(
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -163,6 +163,18 @@ class _ApplicationCard extends StatelessWidget {
                 ),
               ],
             ),
+            if (application.messagingEnabled) ...[
+              const SizedBox(height: 12),
+              OutlinedButton.icon(
+                onPressed: () =>
+                    context.push(RouteNames.chatPath(application.id)),
+                icon: const Icon(Icons.chat_bubble_outline),
+                label: const Text('Message employer'),
+              ),
+            ] else ...[
+              const SizedBox(height: 12),
+              const Text('Messaging opens when the employer enables it.'),
+            ],
             if (application.employerFeedback != null &&
                 application.employerFeedback!.isNotEmpty) ...[
               const SizedBox(height: 12),

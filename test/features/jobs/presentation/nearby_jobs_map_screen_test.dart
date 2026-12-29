@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'package:job_hub/features/jobs/domain/models/job.dart';
@@ -14,6 +15,7 @@ class _FakeNearbyJobRepository implements JobRepository {
   _FakeNearbyJobRepository({this.jobs = const []});
 
   final List<Job> jobs;
+  final searchRequests = <List<double>>[];
 
   @override
   Future<List<Job>> getJobs() async => const [];
@@ -32,8 +34,10 @@ class _FakeNearbyJobRepository implements JobRepository {
     required double latitude,
     required double longitude,
     required double radiusInKm,
-  }) async =>
-      jobs;
+  }) async {
+    searchRequests.add([latitude, longitude, radiusInKm]);
+    return jobs;
+  }
 }
 
 Position _position() => Position(
@@ -63,9 +67,12 @@ void main() {
         child: const MaterialApp(home: NearbyJobsMapScreen()),
       ),
     );
+    await _acceptLocation(tester);
     await tester.pumpAndSettle();
 
-    expect(find.text('No jobs found nearby.'), findsOneWidget);
+    expect(find.textContaining('No jobs found within'), findsOneWidget);
+    expect(find.byType(FlutterMap), findsOneWidget);
+    expect(find.text('Search this area'), findsOneWidget);
   });
 
   testWidgets('shows a loading state without requesting device location',
@@ -80,13 +87,14 @@ void main() {
         child: const MaterialApp(home: NearbyJobsMapScreen()),
       ),
     );
+    await _acceptLocation(tester);
     await tester.pump();
 
     expect(find.byType(CircularProgressIndicator), findsOneWidget);
 
     location.complete(_position());
     await tester.pumpAndSettle();
-    expect(find.text('No jobs found nearby.'), findsOneWidget);
+    expect(find.textContaining('No jobs found within'), findsOneWidget);
   });
 
   testWidgets('shows nearby-job errors', (tester) async {
@@ -101,12 +109,14 @@ void main() {
         child: const MaterialApp(home: NearbyJobsMapScreen()),
       ),
     );
+    await _acceptLocation(tester);
     await tester.pumpAndSettle();
 
     expect(
-      find.text('Could not load nearby jobs: Bad state: Nearby request failed'),
+        find.text('Could not load this information. Please try again.'),
       findsOneWidget,
     );
+      expect(find.text('Try again'), findsOneWidget);
   });
 
   testWidgets('shows results from the injected repository', (tester) async {
@@ -135,10 +145,40 @@ void main() {
         child: const MaterialApp(home: NearbyJobsMapScreen()),
       ),
     );
-    await tester.pump();
+    await _acceptLocation(tester);
+    await tester.pumpAndSettle();
 
-    expect(find.text('No jobs found nearby.'), findsNothing);
+    expect(find.textContaining('No jobs found within'), findsNothing);
     expect(find.byIcon(Icons.location_on), findsOneWidget);
+  });
+
+  testWidgets('searches around the map center after panning', (tester) async {
+    final repository = _FakeNearbyJobRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          jobRepositoryProvider.overrideWithValue(repository),
+          currentLocationProvider.overrideWith((ref) async => _position()),
+        ],
+        child: const MaterialApp(home: NearbyJobsMapScreen()),
+      ),
+    );
+    await _acceptLocation(tester);
+    await tester.pumpAndSettle();
+    final originalRequest = repository.searchRequests.single;
+
+    await tester.drag(find.byType(FlutterMap), const Offset(-120, 0));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Search this area'));
+    await tester.pumpAndSettle();
+
+    expect(repository.searchRequests, hasLength(2));
+    expect(
+      repository.searchRequests.last[0],
+      closeTo(originalRequest[0], 0.00001),
+    );
+    expect(repository.searchRequests.last[1], isNot(originalRequest[1]));
+    expect(repository.searchRequests.last[2], 10);
   });
 }
 
@@ -150,4 +190,11 @@ class _ThrowingNearbyJobRepository extends _FakeNearbyJobRepository {
     required double radiusInKm,
   }) =>
       Future.error(StateError('Nearby request failed'));
+}
+
+Future<void> _acceptLocation(WidgetTester tester) async {
+  await tester.tap(find.text('Use device location'));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Continue'));
+  await tester.pump();
 }

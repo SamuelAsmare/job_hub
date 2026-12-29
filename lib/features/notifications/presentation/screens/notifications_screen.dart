@@ -1,3 +1,4 @@
+import '../../../../core/widgets/scrollable_center.dart';
 import 'package:flutter/material.dart' hide Notification;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,7 +11,7 @@ class NotificationsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final notificationsState = ref.watch(notificationsProvider);
+    final notificationsState = ref.watch(liveNotificationsProvider);
     final colors = Theme.of(context).colorScheme;
 
     return Scaffold(
@@ -78,9 +79,7 @@ class NotificationsScreen extends ConsumerWidget {
                               ),
                             ),
                             onPressed: () {
-                              ref
-                                  .read(notificationsProvider.notifier)
-                                  .refresh();
+                              ref.invalidate(liveNotificationsProvider);
                             },
                             child: const Text('Retry'),
                           ),
@@ -96,9 +95,8 @@ class NotificationsScreen extends ConsumerWidget {
                     return RefreshIndicator(
                       color: colors.primary,
                       onRefresh: () async {
-                        await ref
-                            .read(notificationsProvider.notifier)
-                            .refresh();
+                        ref.invalidate(liveNotificationsProvider);
+                        await ref.read(liveNotificationsProvider.future);
                       },
                       child: ListView.builder(
                         padding: const EdgeInsets.only(top: 8, bottom: 24),
@@ -129,50 +127,47 @@ class NotificationsScreen extends ConsumerWidget {
 
   Widget _buildEmptyState(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32.0),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 80,
-              height: 80,
-              decoration: BoxDecoration(
-                color: colors.primaryContainer,
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: colors.outlineVariant,
-                  width: 1.5,
-                ),
-              ),
-              child: Icon(
-                Icons.notifications_none_rounded,
-                size: 40,
-                color: colors.onPrimaryContainer,
+    return ScrollableCenter(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: colors.primaryContainer,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: colors.outlineVariant,
+                width: 1.5,
               ),
             ),
-            const SizedBox(height: 24),
-            Text(
-              'No notifications yet',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: colors.onSurface,
-              ),
+            child: Icon(
+              Icons.notifications_none_rounded,
+              size: 40,
+              color: colors.onPrimaryContainer,
             ),
-            const SizedBox(height: 8),
-            Text(
-              'We will notify you about updates to your job applications and recruiter messages.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                height: 1.4,
-                color: colors.onSurfaceVariant,
-              ),
+          ),
+          const SizedBox(height: 24),
+          Text(
+            'No notifications yet',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+              color: colors.onSurface,
             ),
-          ],
-        ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'We will notify you about updates to your job applications and recruiter messages.',
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 13,
+              height: 1.4,
+              color: colors.onSurfaceVariant,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -279,7 +274,8 @@ class NotificationsScreen extends ConsumerWidget {
             ),
           ),
           const SizedBox(height: 4),
-          Row(
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               Text(
                 'Notifications',

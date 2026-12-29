@@ -108,6 +108,7 @@ class _AppTextFieldState extends State<AppTextField> {
           const SizedBox(height: 6),
         ],
         TextFormField(
+          stylusHandwritingEnabled: false,
           controller: widget.controller,
           initialValue: widget.controller == null ? widget.initialValue : null,
           validator: widget.validator,

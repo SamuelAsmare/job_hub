@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/features/applications/presentation/screens/apply_job_screen.dart';
+import 'package:job_hub/features/applications/presentation/widgets/resume_review_dialog.dart';
+import 'package:job_hub/features/applications/domain/models/resume_review_result.dart';
 import 'package:job_hub/features/jobs/domain/models/job.dart';
 
 void main() {
@@ -92,6 +94,50 @@ void main() {
       await tester.pump();
 
       expect(find.text('Please select your CV.'), findsOneWidget);
+    });
+
+    testWidgets('opens AI review and requires consent and resume text',
+        (tester) async {
+      await pumpScreen(tester);
+      await tester.ensureVisible(find.text('AI resume review'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('AI resume review'));
+      await tester.pumpAndSettle();
+      expect(find.text('I agree to send my resume text to Groq for review.'),
+          findsOneWidget);
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review resume'));
+      await tester.pumpAndSettle();
+      expect(find.text('Paste your resume text first.'), findsOneWidget);
+    });
+
+    testWidgets('shows tailored feedback after consent', (tester) async {
+      String? submitted;
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: ResumeReviewDialog(onReview: (text) async {
+            submitted = text;
+            return const ResumeReviewResult(
+              summary: 'Relevant experience',
+              strengths: ['Flutter experience'],
+              improvements: ['Add project outcomes'],
+              tailoredTips: ['Highlight mobile work'],
+            );
+          }),
+        ),
+      ));
+      expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
+          isNull);
+      await tester.enterText(find.byType(TextField), 'My resume');
+      await tester.tap(find.byType(Checkbox));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Review resume'));
+      await tester.pumpAndSettle();
+      expect(submitted, 'My resume');
+      expect(find.text('Add project outcomes'), findsNothing);
+      expect(find.text('• Add project outcomes'), findsOneWidget);
+      expect(find.text('• Highlight mobile work'), findsOneWidget);
     });
   });
 }

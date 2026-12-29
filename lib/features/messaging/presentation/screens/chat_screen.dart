@@ -1,10 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/api_exception.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/message.dart';
 import '../providers/message_provider.dart';
-import '../../data/datasources/message_socket_service.dart';
 
 /// Router-compatible entry point: looks up the conversation by [conversationId]
 /// and delegates to [ChatScreen] once loaded.
@@ -31,10 +33,15 @@ class ChatLoadingScreen extends ConsumerWidget {
         body: Center(child: Text('Could not load conversation: $e')),
       ),
       data: (conversations) {
-        final conversation = conversations.firstWhere(
-          (c) => c.id == conversationId,
-          orElse: () => conversations.first,
-        );
+        final conversation =
+            conversations.where((c) => c.id == conversationId).firstOrNull;
+        if (conversation == null) {
+          return Scaffold(
+            appBar: AppBar(title: const Text('Chat')),
+            body:
+                const Center(child: Text('This conversation is unavailable.')),
+          );
+        }
         return ChatScreen(
           conversation: conversation,
           currentUserId: currentUserId,
@@ -63,6 +70,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   final ScrollController _scrollController = ScrollController();
 
   bool _isSending = false;
+  bool _refreshing = false;
+  Timer? _refreshTimer;
 
   String get _otherParticipantName {
     final conversation = widget.conversation;
@@ -75,10 +84,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   void initState() {
     super.initState();
+    _refreshTimer =
+        Timer.periodic(const Duration(seconds: 10), (_) => _refreshMessages());
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _markMessagesAsRead();
     });
+  }
+
+  Future<void> _refreshMessages() async {
+    if (!mounted || _refreshing) return;
+    _refreshing = true;
+    try {
+      final provider = conversationMessagesProvider(widget.conversation.id);
+      ref.invalidate(provider);
+      await ref.read(provider.future);
+      if (mounted) await _markMessagesAsRead();
+    } catch (_) {
+      // The message view shows connection and permission errors.
+    } finally {
+      _refreshing = false;
+    }
   }
 
   Future<void> _markMessagesAsRead() async {
@@ -178,6 +204,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   @override
   void dispose() {
+    _refreshTimer?.cancel();
     _messageController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -191,13 +218,27 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        title: Text(_otherParticipantName),
+        titleSpacing: 0,
+        title: Row(
+          children: [
+            CircleAvatar(
+              backgroundColor: Theme.of(context).colorScheme.primaryContainer,
+              child: Text(_otherParticipantName.trim().isEmpty
+                  ? '?'
+                  : _otherParticipantName.trim()[0].toUpperCase()),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+                child: Text(_otherParticipantName,
+                    overflow: TextOverflow.ellipsis)),
+          ],
+        ),
       ),
       body: Column(
         children: [
-          const _ConnectionStatus(),
           Expanded(
-            child: messagesAsync.when(
+            child: _ChatWallpaper(
+                child: messagesAsync.when(
               loading: () => const Center(
                 child: CircularProgressIndicator(),
               ),
@@ -205,7 +246,10 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    const Text('Could not load messages.'),
+                    Text(error is ApiException &&
+                            error.type == ApiErrorType.forbidden
+                        ? 'Messaging is disabled for this application.'
+                        : 'Could not load messages.'),
                     TextButton(
                       onPressed: () {
                         ref.invalidate(
@@ -237,156 +281,187 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                   itemBuilder: (context, index) {
                     final message = messages[index];
 
-                    return _MessageBubble(
-                      message: message,
-                      isMine: message.senderId == widget.currentUserId,
+                    final date = message.sentAt.toLocal();
+                    final previous = index == 0
+                        ? null
+                        : messages[index - 1].sentAt.toLocal();
+                    final showDate = previous == null ||
+                        !DateUtils.isSameDay(date, previous);
+                    return Column(
+                      children: [
+                        if (showDate) _ChatDateLabel(date: date),
+                        _MessageBubble(
+                          message: message,
+                          isMine: message.senderId == widget.currentUserId,
+                        ),
+                      ],
                     );
                   },
                 );
               },
+            )),
+          ),
+          if (!(messagesAsync.error is ApiException &&
+              (messagesAsync.error as ApiException).type ==
+                  ApiErrorType.forbidden))
+            _MessageInput(
+              controller: _messageController,
+              isSending: _isSending,
+              onSend: _sendMessage,
             ),
-          ),
-          _MessageInput(
-            controller: _messageController,
-            isSending: _isSending,
-            onSend: _sendMessage,
-          ),
         ],
       ),
     );
   }
 }
 
-class _ConnectionStatus extends ConsumerWidget {
-  const _ConnectionStatus();
+class _ChatWallpaper extends StatelessWidget {
+  const _ChatWallpaper({required this.child});
+  final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final connectionAsync = ref.watch(socketConnectionStateProvider);
-    final theme = Theme.of(context);
-
-    final state = connectionAsync.when(
-      data: (state) => state,
-      loading: () => SocketConnectionState.disconnected,
-      error: (error, stackTrace) => SocketConnectionState.error,
-    );
-
-    final (label, color, icon) = switch (state) {
-      SocketConnectionState.connecting => (
-          'Connecting...',
-          Colors.orange,
-          Icons.sync,
-        ),
-      SocketConnectionState.connected => (
-          'Connected',
-          Colors.green,
-          Icons.wifi,
-        ),
-      SocketConnectionState.disconnected => (
-          'Not connected',
-          Colors.grey,
-          Icons.wifi_off,
-        ),
-      SocketConnectionState.error => (
-          'Connection error',
-          theme.colorScheme.error,
-          Icons.error_outline,
-        ),
-    };
-
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(
-        horizontal: 16,
-        vertical: 8,
+  Widget build(BuildContext context) {
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ColoredBox(
+      color: dark ? const Color(0xff18232b) : const Color(0xffe5eedc),
+      child: CustomPaint(
+        painter: _ChatPatternPainter(dark: dark),
+        child: child,
       ),
-      color: color.withValues(alpha: 0.08),
-      child: Row(
-        children: [
-          Icon(icon, size: 16, color: color),
-          const SizedBox(width: 8),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
+    );
+  }
+}
+
+class _ChatPatternPainter extends CustomPainter {
+  const _ChatPatternPainter({required this.dark});
+  final bool dark;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = (dark ? Colors.white : const Color(0xff668758))
+          .withValues(alpha: 0.12)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.2;
+    for (var y = 20.0, row = 0; y < size.height; y += 64, row++) {
+      for (var x = row.isEven ? 18.0 : 46.0; x < size.width; x += 68) {
+        canvas.save();
+        canvas.translate(x, y);
+        if (row.isEven) {
+          final plane = Path()
+            ..moveTo(-8, 2)
+            ..lineTo(9, -7)
+            ..lineTo(3, 8)
+            ..lineTo(-1, 3)
+            ..close()
+            ..moveTo(-1, 3)
+            ..lineTo(9, -7);
+          canvas.drawPath(plane, paint);
+        } else {
+          canvas.drawCircle(Offset.zero, 6, paint);
+          canvas.drawLine(const Offset(-3, 8), const Offset(3, -8), paint);
+        }
+        canvas.restore();
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _ChatPatternPainter oldDelegate) =>
+      dark != oldDelegate.dark;
+}
+
+class _ChatDateLabel extends StatelessWidget {
+  const _ChatDateLabel({required this.date});
+  final DateTime date;
+
+  @override
+  Widget build(BuildContext context) {
+    final today = DateUtils.isSameDay(date, DateTime.now());
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12, top: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+      decoration: BoxDecoration(
+        color: const Color(0xff57765c).withValues(alpha: 0.85),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        today
+            ? 'Today'
+            : MaterialLocalizations.of(context).formatMediumDate(date),
+        style: const TextStyle(color: Colors.white, fontSize: 12),
       ),
     );
   }
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({
-    required this.message,
-    required this.isMine,
-  });
-
+  const _MessageBubble({required this.message, required this.isMine});
   final Message message;
   final bool isMine;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    final backgroundColor = isMine
-        ? theme.colorScheme.primary
-        : theme.colorScheme.surfaceContainerHighest;
-
-    final foregroundColor =
-        isMine ? theme.colorScheme.onPrimary : theme.colorScheme.onSurface;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final background = dark
+        ? (isMine ? const Color(0xff285f49) : const Color(0xff293943))
+        : (isMine ? const Color(0xffd6f4bf) : Colors.white);
+    final foreground = dark ? Colors.white : const Color(0xff203126);
+    final date = message.sentAt.toLocal();
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final time =
+        '$hour:${date.minute.toString().padLeft(2, '0')} ${date.hour >= 12 ? 'PM' : 'AM'}';
 
     return Align(
       alignment: isMine ? Alignment.centerRight : Alignment.centerLeft,
-      child: Container(
-        constraints: const BoxConstraints(maxWidth: 300),
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.symmetric(
-          horizontal: 14,
-          vertical: 10,
-        ),
-        decoration: BoxDecoration(
-          color: backgroundColor,
-          borderRadius: BorderRadius.only(
-            topLeft: const Radius.circular(16),
-            topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isMine ? 16 : 4),
-            bottomRight: Radius.circular(isMine ? 4 : 16),
+      child: ConstrainedBox(
+        constraints:
+            BoxConstraints(maxWidth: MediaQuery.sizeOf(context).width * 0.78),
+        child: Container(
+          margin: const EdgeInsets.only(bottom: 8),
+          padding: const EdgeInsets.fromLTRB(12, 8, 10, 6),
+          decoration: BoxDecoration(
+            color: background,
+            borderRadius: BorderRadius.only(
+              topLeft: const Radius.circular(16),
+              topRight: const Radius.circular(16),
+              bottomLeft: Radius.circular(isMine ? 16 : 4),
+              bottomRight: Radius.circular(isMine ? 4 : 16),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                  color: Color(0x18000000), blurRadius: 2, offset: Offset(0, 1))
+            ],
           ),
-        ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Align(
-              alignment: Alignment.centerLeft,
-              child: Text(
-                message.content,
-                style: TextStyle(color: foregroundColor),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              Text(message.content,
+                  style: TextStyle(color: foreground, fontSize: 16)),
+              const SizedBox(height: 3),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(time,
+                      style: TextStyle(
+                          color: foreground.withValues(alpha: 0.65),
+                          fontSize: 10)),
+                  if (isMine) ...[
+                    const SizedBox(width: 4),
+                    Icon(message.isRead ? Icons.done_all : Icons.done,
+                        size: 15,
+                        color: message.isRead
+                            ? const Color(0xff2798ce)
+                            : foreground.withValues(alpha: 0.65)),
+                  ],
+                ],
               ),
-            ),
-            const SizedBox(height: 5),
-            Text(
-              _formatTime(message.sentAt),
-              style: TextStyle(
-                color: foregroundColor.withValues(alpha: 0.75),
-                fontSize: 10,
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );
-  }
-
-  String _formatTime(DateTime dateTime) {
-    final hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
-    final minute = dateTime.minute.toString().padLeft(2, '0');
-    final period = dateTime.hour >= 12 ? 'PM' : 'AM';
-
-    return '$hour:$minute $period';
   }
 }
 

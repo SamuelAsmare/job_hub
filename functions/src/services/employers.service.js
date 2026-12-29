@@ -1,4 +1,5 @@
-const { admin, firestore: defaultFirestore } = require('../config/firebase');
+const { FieldValue, Timestamp } = require('firebase-admin/firestore');
+const { firestore: defaultFirestore } = require('../config/firebase');
 const { HttpError } = require('../middleware/error.middleware');
 
 function toIsoString(value) {
@@ -36,6 +37,9 @@ function serializeJob(doc) {
     location: data.location,
     description: data.description,
     requirements: Array.isArray(data.requirements) ? data.requirements : [],
+    experienceLevel: data.experienceLevel || 'Entry-level',
+    workMode: data.workMode || 'On-site',
+    skills: Array.isArray(data.skills) ? data.skills : [],
     employmentType: data.employmentType,
     salary: data.salary ?? null,
     postedAt: toIsoString(data.postedAt),
@@ -48,7 +52,11 @@ function serializeJob(doc) {
   };
 }
 
-function createEmployersService({ firestore = defaultFirestore, FieldValue = admin.firestore.FieldValue, Timestamp = admin.firestore.Timestamp } = {}) {
+function createEmployersService({
+  firestore = defaultFirestore,
+  FieldValue: fieldValue = FieldValue,
+  Timestamp: timestamp = Timestamp,
+} = {}) {
   async function getEmployerProfile(uid) {
     const doc = await firestore.collection('employerProfiles').doc(uid).get();
     if (!doc.exists) {
@@ -59,7 +67,7 @@ function createEmployersService({ firestore = defaultFirestore, FieldValue = adm
 
   async function upsertEmployerProfile(uid, payload) {
     const profileRef = firestore.collection('employerProfiles').doc(uid);
-    const now = FieldValue.serverTimestamp();
+    const now = fieldValue.serverTimestamp();
 
     await profileRef.set(
       {
@@ -143,9 +151,9 @@ function createEmployersService({ firestore = defaultFirestore, FieldValue = adm
         : (payload.companyLogo ?? null);
 
     const jobRef = firestore.collection('jobs').doc();
-    const now = FieldValue.serverTimestamp();
+    const now = fieldValue.serverTimestamp();
     const deadlineValue = payload.deadline
-      ? Timestamp.fromDate(new Date(payload.deadline))
+      ? timestamp.fromDate(new Date(payload.deadline))
       : null;
 
     await jobRef.set({
@@ -156,6 +164,9 @@ function createEmployersService({ firestore = defaultFirestore, FieldValue = adm
       location: payload.location,
       description: payload.description,
       requirements: payload.requirements,
+      experienceLevel: payload.experienceLevel,
+      workMode: payload.workMode,
+      skills: payload.skills,
       employmentType: payload.employmentType,
       salary: payload.salary ?? null,
       postedAt: now,
@@ -184,10 +195,10 @@ function createEmployersService({ firestore = defaultFirestore, FieldValue = adm
     const updates = { ...payload };
     if (updates.deadline !== undefined) {
       updates.deadline = updates.deadline
-        ? Timestamp.fromDate(new Date(updates.deadline))
+        ? timestamp.fromDate(new Date(updates.deadline))
         : null;
     }
-    updates.updatedAt = FieldValue.serverTimestamp();
+    updates.updatedAt = fieldValue.serverTimestamp();
 
     await jobRef.update(updates);
     const updatedDoc = await jobRef.get();

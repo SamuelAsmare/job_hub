@@ -3,6 +3,7 @@ import '../models/message.dart';
 
 abstract interface class MessageRepository {
   Future<Conversation> getOrCreateConversation({
+    String? jobId,
     required String currentUserId,
     required String currentUserName,
     required String otherUserId,
