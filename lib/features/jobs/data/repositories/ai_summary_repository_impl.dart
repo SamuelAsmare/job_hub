@@ -31,8 +31,9 @@ class AiSummaryRepositoryImpl implements AiSummaryRepository {
         'Sign in with a Firebase account to request an AI summary.',
       );
     }
+    final normalizedBaseUrl = baseUrl.replaceFirst(RegExp(r'/+$'), '');
     final response = await _client.post(
-      Uri.parse('$baseUrl/jobs/${Uri.encodeComponent(jobId)}/summary'),
+      Uri.parse('$normalizedBaseUrl/jobs/${Uri.encodeComponent(jobId)}/summary'),
       headers: {
         'Authorization': 'Bearer $token',
         'Content-Type': 'application/json',

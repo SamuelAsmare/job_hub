@@ -41,6 +41,35 @@ flowchart TD
   Admin --> Firestore
 ```
 
+### Project structure
+
+```text
+job_hub/
+├── android/                  # Android Gradle flavours, signing, icons, splash
+│   └── app/src/
+│       ├── main/             # Shared manifest, MainActivity channel, branding
+│       └── production/       # Production google-services.json (jobhub-smny)
+├── assets/images/            # Onboarding and auth illustrations
+├── functions/                # Express REST API on Firebase Cloud Functions
+│   └── src/                  # Routes, controllers, services, validators, tests
+├── lib/
+│   ├── core/                 # Config, network, providers, router, theme, widgets
+│   └── features/             # Feature-first modules:
+│       ├── applications/     # Job applications & AI resume review
+│       ├── authentication/   # Auth screens, Firebase auth + backend sync
+│       ├── employer/         # Employer profile, vacancies & applicants
+│       ├── jobs/             # Listings, search, map & AI job summary
+│       ├── messaging/        # Employer-controlled messaging via /messages
+│       ├── notifications/    # Firestore-backed notifications
+│       ├── profile/          # Job-seeker profile & CV screens
+│       ├── saved_jobs/       # Firestore-backed saved jobs
+│       └── settings/         # Local appearance & notification preferences
+├── test/                     # Flutter unit/widget tests & firestore_rules/
+├── firestore.rules           # Cloud Firestore security rules
+├── firestore.indexes.json    # Cloud Firestore composite indexes
+└── firebase.json             # Firebase CLI, FlutterFire, and emulator config
+```
+
 ## Screenshots
 
 There are no captured application screenshots in the repository yet. The images in `assets/images/` are onboarding/auth illustrations, not screenshots. Add genuine screen captures under `docs/screenshots/` and link them here when available.
