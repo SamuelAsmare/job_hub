@@ -12,13 +12,6 @@ import 'core/providers/app_providers.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 
-const bool useFirebaseEmulators = bool.fromEnvironment(
-  'USE_FIREBASE_EMULATORS',
-  defaultValue: false,
-);
-
-const String emulatorHost = '10.0.2.2';
-
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 

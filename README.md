@@ -11,7 +11,8 @@ JobHub is a Flutter job-search and recruitment app for job seekers and employers
 - Job-seeker and employer profile screens.
 - Saved jobs and notifications backed by Cloud Firestore.
 - Local preferences for app appearance and settings.
-- Messaging screens are present, but currently use an in-memory repository and are not backed by a production messaging API.
+- Employer-controlled messaging backed by the `/messages` REST API.
+- AI job summaries (`POST /jobs/:jobId/summary`) and resume review (`POST /applications/resume-review`) backed by Groq on the server.
 
 ## Technology
 
@@ -38,6 +39,35 @@ flowchart TD
   API --> Express[Express API]
   Express --> Admin[Firebase Admin SDK]
   Admin --> Firestore
+```
+
+### Project structure
+
+```text
+job_hub/
+├── android/                  # Android Gradle flavours, signing, icons, splash
+│   └── app/src/
+│       ├── main/             # Shared manifest, MainActivity channel, branding
+│       └── production/       # Production google-services.json (jobhub-smny)
+├── assets/images/            # Onboarding and auth illustrations
+├── functions/                # Express REST API on Firebase Cloud Functions
+│   └── src/                  # Routes, controllers, services, validators, tests
+├── lib/
+│   ├── core/                 # Config, network, providers, router, theme, widgets
+│   └── features/             # Feature-first modules:
+│       ├── applications/     # Job applications & AI resume review
+│       ├── authentication/   # Auth screens, Firebase auth + backend sync
+│       ├── employer/         # Employer profile, vacancies & applicants
+│       ├── jobs/             # Listings, search, map & AI job summary
+│       ├── messaging/        # Employer-controlled messaging via /messages
+│       ├── notifications/    # Firestore-backed notifications
+│       ├── profile/          # Job-seeker profile & CV screens
+│       ├── saved_jobs/       # Firestore-backed saved jobs
+│       └── settings/         # Local appearance & notification preferences
+├── test/                     # Flutter unit/widget tests & firestore_rules/
+├── firestore.rules           # Cloud Firestore security rules
+├── firestore.indexes.json    # Cloud Firestore composite indexes
+└── firebase.json             # Firebase CLI, FlutterFire, and emulator config
 ```
 
 ## Screenshots
@@ -89,7 +119,9 @@ The root `.env` file is not loaded by Flutter. Use Flutter `--dart-define` flags
 
 ## Backend setup
 
-The Functions backend is in `functions/`; it exports the Express API as the Firebase HTTPS function `api`. The health route is `/health`. Authentication, profiles, jobs, employer vacancies, and applications are served through `/auth`, `/profile`, `/jobs`, `/employer`, and `/applications`.
+The Functions backend is in `functions/`; it exports the Express API as the Firebase HTTPS function `api`. The health route is `/health`. Authentication, profiles, jobs (including AI summary), employer vacancies, applications (including resume review), and messages are served through `/auth`, `/profile`, `/jobs`, `/employer`, `/applications`, and `/messages`.
+
+Server-side AI endpoints (`POST /jobs/:jobId/summary` and `POST /applications/resume-review`) declare the Firebase Functions secret `GROQ_API_KEY` in `functions/index.js` (and optional `GROQ_MODEL`, defaulting to `openai/gpt-oss-20b`). Keep the real key in `functions/.env` locally (never committed) and configure it via Firebase Secrets before deploying to production.
 
 Start the local Firebase Emulator Suite from the repository root:
 
@@ -117,10 +149,11 @@ cd functions && npm test
 
 Firestore security-rule tests are in `test/firestore_rules/` and require Java; their test runner starts/uses the Firestore Emulator.
 
-Before any production deployment, a project owner must verify the Firebase project, billing and required APIs, IAM permissions, production environment configuration, indexes, and rules. After explicit authorization, use Firebase CLI with the intended project selected and deploy only the reviewed resources, for example:
+Before any production deployment, a project owner must verify the Firebase project, billing and required APIs, IAM permissions, production environment configuration (including setting `GROQ_API_KEY` via Firebase Secrets), indexes, and rules. After explicit authorization, use Firebase CLI with the intended project selected and deploy only the reviewed resources, for example:
 
 ```bash
 firebase use <authorized-project-id>
+firebase functions:secrets:set GROQ_API_KEY
 firebase deploy --only functions,firestore:rules,firestore:indexes
 ```
 

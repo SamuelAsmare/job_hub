@@ -1,50 +1,66 @@
 # JobHub Release Readiness
 
-This checklist records implementation separately from validation, manual setup, deployment, and device testing. A checked item is complete only when the stated evidence exists.
+This checklist separates completed implementation from verification outcomes, blockers, manual configuration, deployment, and real-device testing. Items are checked only when backed by evidence from the workspace.
 
-## Implemented
+## Completed implementation
 
-- [x] Development (`com.smny.job_hub.dev`) and production (`com.smny.job_hub`) Android flavors use the `env` dimension and distinct launcher labels.
-- [x] Android release signing reads `android/key.properties` only when present; a missing file does not prevent debug builds or configure release to use the debug key.
-- [x] The existing Firebase Android configuration is assigned to the production flavor. Emulator use is opt-in and rejected unless `APP_ENV=development`.
-- [x] Production API configuration has no emulator URL fallback and requires `API_BASE_URL`.
-- [x] Android JobHub launcher artwork and a branded launch screen are configured.
-- [x] README documents architecture, local development, tests, configuration, and deployment preparation.
-- [x] Application reads use the authenticated backend implementation when the production Riverpod provider supplies the remote data source. Local-only repository behavior remains available to tests.
+- [x] Development (`com.smny.job_hub.dev` / `JobHub Dev`) and production (`com.smny.job_hub` / `JobHub`) Android flavors use the `env` dimension.
+- [x] `MainActivity.kt` reports the active flavor through the `com.smny.job_hub/environment` MethodChannel, and `AppEnvironment.validate()` rejects mismatched `APP_ENV` values or emulator use in production.
+- [x] Android release signing reads `android/key.properties` only when present; debug builds do not require signing credentials, and release builds are never signed with a debug key.
+- [x] `.gitignore` excludes `android/key.properties`, `*.jks`, `*.keystore`, `.env`, and service account JSON files.
+- [x] Production Firebase Android configuration is placed at `android/app/src/production/google-services.json` (`jobhub-smny` / `com.smny.job_hub`). No development config was fabricated.
+- [x] Production API configuration has no emulator URL fallback and requires `--dart-define=API_BASE_URL=...`.
+- [x] `android/app/src/main/AndroidManifest.xml` declares `android.permission.INTERNET` so release builds have network access (cleartext traffic remains restricted to `debug/AndroidManifest.xml`).
+- [x] `AiSummaryRepositoryImpl` strips trailing slashes from `baseUrl` before appending `/jobs/:jobId/summary`.
+- [x] Unused legacy `useFirebaseEmulators` and `emulatorHost` constants were removed from `lib/main.dart`.
+- [x] Android JobHub launcher icon, branded launch screen, and `pubspec.yaml` version (`1.0.0+1`) are configured.
+- [x] Active feature providers use real implementations: auth, jobs (REST + local cache), applications (remote datasource wired), employer, profile, saved jobs (Firestore), notifications (Firestore), settings (SharedPreferences), messaging (`MessageRemoteRepository` -> `/messages`), AI job summary (`/jobs/:jobId/summary`), and resume review (`/applications/resume-review`).
+- [x] `README.md` documents architecture, project structure, setup, flavours, Firebase/backend instructions, tests, and deployment preparation.
 
-## Tested
+## Passed verification
 
-- [ ] `flutter pub get` (not run; no dependency manifest changes were made).
-- [ ] Full `flutter analyze` (reports two existing deprecation infos in `nearby_jobs_map_screen.dart`; changed Dart files analyze cleanly).
-- [x] `flutter test` (218 tests passed).
-- [x] `cd functions && npm test` (71 tests passed, including health, authentication, and jobs endpoints).
-- [x] Firestore security-rule test suite (17 tests passed with the emulator).
-- [ ] Android Gradle configuration and development debug APK build (blocked before Gradle task execution: the Gradle 9.3.1 wrapper download remained incomplete and was stopped).
-- [ ] Android production debug APK build (not run because the same wrapper download is required).
-- [ ] Production release signing build (not run; no local signing key or `android/key.properties` exists).
+- [x] `flutter pub get` (succeeded).
+- [x] `flutter analyze` (`No issues found!`).
+- [x] `flutter test` (332 tests passed).
+- [x] `cd functions && npm ci && npm test` (85 tests passed across 12 suites, including `/health`, `/auth`, `/profile`, `/employer`, `/jobs`, `/applications`, `/messages`, AI summary, resume review, and resume text extraction).
+- [x] `cd test/firestore_rules && npm test` (17 tests passed against the Firestore Emulator).
 
-## Requires manual configuration
+## Failed verification
 
-- [ ] Register the development Firebase Android app as `com.smny.job_hub.dev` and place its downloaded file at `android/app/src/development/google-services.json`. Do not reuse the production Firebase file.
-- [ ] Supply the actual production API base URL via `--dart-define=API_BASE_URL=...`; no deployed URL is configured in this repository.
-- [ ] For local API-backed development, start the Firebase Auth, Firestore, and Functions emulators. For physical Android devices, configure reachable host addresses.
-- [ ] Generate or obtain an approved signing key and configure the ignored `android/key.properties` file locally. Keep the keystore and credentials secure.
+- [ ] None after reinstalling backend dependencies. (An initial `cd functions && npm test` run before `npm ci` failed 1 test in `resume_text_extraction.test.js` due to the missing `jszip` dev dependency; resolved by `npm ci`, now 85/85 passing.)
 
-## Requires deployment
+## Blocked verification
 
-- [ ] An authorized owner must confirm the production Firebase project, billing, APIs, IAM permissions, rules, indexes, and runtime configuration.
-- [ ] Deploy Functions, Firestore rules, and indexes only after explicit authorization.
-- [ ] Record and verify the actual HTTPS URL for the deployed `api` function and set it as production `API_BASE_URL`.
-- [ ] Smoke-test `/health`, authentication, jobs, employer, profile, and application endpoints against the deployed environment.
+- [ ] `flutter build apk --flavor development --debug --dart-define=APP_ENV=development --dart-define=USE_FIREBASE_EMULATORS=true` — blocked before Gradle task execution because `gradle-9.3.1-all.zip` (~200 MB) is still partially downloaded (51 MB in `~/.gradle/wrapper/dists/gradle-9.3.1-all/`).
+- [ ] `flutter build apk --flavor production --debug --dart-define=APP_ENV=production --dart-define=API_BASE_URL=...` — blocked by the same incomplete Gradle 9.3.1 wrapper download (and requires a production `API_BASE_URL` for runtime API calls).
+- [ ] Signed production release build (`flutter build appbundle --release --flavor production ...`) — blocked because no local signing keystore or `android/key.properties` exists.
 
-## Requires real-device testing
+## Not-yet-performed manual tasks
 
-- [ ] Verify development and production app IDs/labels and Firebase separation on Android hardware.
-- [ ] Verify sign-in, registration, API requests, Firestore access, location permissions, splash screen, and launcher icon.
-- [ ] Verify release behavior with the approved signing key and confirm release builds never use emulator endpoints.
-- [ ] Messaging currently uses an in-memory repository and is not production-ready; implement and validate a backend integration before release if messaging is in scope.
+- [ ] Register a development Android app in Firebase with package name `com.smny.job_hub.dev` and place its downloaded file at `android/app/src/development/google-services.json` (do not reuse the production file).
+- [ ] Supply the real deployed production API base URL via `--dart-define=API_BASE_URL=...`.
+- [ ] Set `GROQ_API_KEY` (and optional `GROQ_MODEL`, defaulting to `openai/gpt-oss-20b`) in local `functions/.env` for local testing of AI summary and resume review.
+- [ ] Add genuine app screenshots under `docs/screenshots/` and link them in `README.md`.
+- [ ] Run development and production debug APK builds once Gradle 9.3.1 finishes downloading.
 
-## Known validation notes
+## Production deployment requirements
 
-- Installing the Firestore rules test dependencies reported 35 npm audit advisories (25 moderate, 9 high, 1 critical). No automatic dependency remediation was run.
-- Full-project analysis reports two existing `flutter_map` deprecation infos in `nearby_jobs_map_screen.dart`; changed Dart files analyze cleanly.
+- [ ] Confirm the production Firebase project (`jobhub-smny`), billing, enabled APIs, IAM permissions, runtime config, Firestore rules, and composite indexes.
+- [ ] Configure the production secret via `firebase functions:secrets:set GROQ_API_KEY` before deploying Functions.
+- [ ] Deploy `functions`, `firestore:rules`, and `firestore:indexes` only after explicit owner authorization.
+- [ ] Record the actual deployed HTTPS URL of the `api` function and pass it as `--dart-define=API_BASE_URL=...`.
+- [ ] Smoke-test `/health`, `/auth`, `/profile`, `/jobs`, `/jobs/:jobId/summary`, `/employer`, `/applications`, `/applications/resume-review`, and `/messages` against the deployed environment.
+
+## Signing and real-device testing requirements
+
+- [ ] Generate or obtain the approved upload keystore locally (for example, `android/upload-keystore.jks`) and keep it out of Git.
+- [ ] Create ignored `android/key.properties` locally with `storeFile`, `keyAlias`, `storePassword`, and `keyPassword`.
+- [ ] Verify `JobHub Dev` (`com.smny.job_hub.dev`) and `JobHub` (`com.smny.job_hub`) install cleanly with distinct branding and Firebase separation on physical Android hardware.
+- [ ] Verify sign-in, registration, API requests, Firestore access, location permissions, splash screen, launcher icon, messaging permissions/delivery, AI summary, and resume review end-to-end.
+- [ ] Verify the signed release build has working network access and never connects to local emulators.
+
+## Known notes
+
+- `test/firestore_rules` previously reported npm audit advisories (25 moderate, 9 high, 1 critical); no automatic remediation was run.
+- `AppSessionState.sampleJobSeeker()` in `lib/core/providers/app_providers.dart` and unused sample/local files (`AuthLocalDataSource`, `sample_users.dart`, `sample_jobs.dart`, `MessageRepositoryImpl`) are not wired into active Riverpod providers.
+- Existing `flutter_map` deprecation infos reported in an earlier snapshot are no longer present (`flutter analyze` reports `No issues found!`).
