@@ -1,14 +1,66 @@
+import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../authentication/presentation/providers/auth_provider.dart';
+import '../../domain/models/job_seeker_profile.dart';
 import '../providers/profile_provider.dart';
 
-class MyCvScreen extends ConsumerWidget {
+class MyCvScreen extends ConsumerStatefulWidget {
   const MyCvScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MyCvScreen> createState() => _MyCvScreenState();
+}
+
+class _MyCvScreenState extends ConsumerState<MyCvScreen> {
+  bool _isSavingCv = false;
+
+  String _fileNameFromPath(String path) {
+    final segments = path.split(RegExp(r'[/\\]'));
+    return segments.isNotEmpty && segments.last.isNotEmpty
+        ? segments.last
+        : path;
+  }
+
+  Future<void> _pickAndSaveCv(JobSeekerProfile profile) async {
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'docx'],
+      );
+      if (files.isEmpty) return;
+
+      final file = files.first;
+      final reference = (file.path != null && file.path!.trim().isNotEmpty)
+          ? file.path!.trim()
+          : file.name.trim();
+      if (reference.isEmpty) return;
+
+      setState(() => _isSavingCv = true);
+      await ref.read(updateProfileProvider)(
+        profile.copyWith(cvUrl: reference),
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Saved CV: ${file.name}')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Unable to update CV right now. Try again.'),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSavingCv = false);
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final user = ref.watch(currentUserProvider);
     final profileAsync = ref.watch(profileProvider);
 
@@ -39,6 +91,9 @@ class MyCvScreen extends ConsumerWidget {
             );
           }
 
+          final savedCv = profile.cvUrl?.trim();
+          final hasSavedCv = savedCv != null && savedCv.isNotEmpty;
+
           return ListView(
             padding: const EdgeInsets.all(20),
             children: [
@@ -58,13 +113,38 @@ class MyCvScreen extends ConsumerWidget {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        profile.cvUrl ?? 'No CV file attached',
+                        hasSavedCv
+                            ? _fileNameFromPath(savedCv)
+                            : 'No CV file attached',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 12),
-                      const Chip(
-                        avatar: Icon(Icons.info_outline, size: 18),
-                        label: Text('Sample CV information'),
+                      Chip(
+                        avatar: Icon(
+                          hasSavedCv
+                              ? Icons.check_circle_outline
+                              : Icons.info_outline,
+                          size: 18,
+                        ),
+                        label: Text(
+                          hasSavedCv
+                              ? 'Automatically attached when applying'
+                              : 'Upload a PDF or DOCX to reuse on applications',
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                      OutlinedButton.icon(
+                        onPressed:
+                            _isSavingCv ? null : () => _pickAndSaveCv(profile),
+                        icon: _isSavingCv
+                            ? const SizedBox(
+                                width: 16,
+                                height: 16,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Icon(Icons.upload_file),
+                        label: Text(hasSavedCv ? 'Replace CV' : 'Upload CV'),
                       ),
                     ],
                   ),
