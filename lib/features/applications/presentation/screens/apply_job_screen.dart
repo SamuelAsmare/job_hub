@@ -311,7 +311,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
               TextFormField(
                 controller: _coverLetterController,
                 maxLines: 8,
-                maxLength: 3000,
+                maxLength: 2000,
                 decoration: const InputDecoration(
                   hintText: 'Explain why you are interested in this position '
                       'and why you are a good fit...',
