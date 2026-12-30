@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:firebase_auth/firebase_auth.dart' hide User;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_storage/firebase_storage.dart';
 import 'firebase_options.dart';
 import 'core/constants/app_constants.dart';
 import 'core/config/app_environment.dart';
@@ -43,6 +44,7 @@ Future<void> main() async {
     final host = AppEnvironment.firebaseEmulatorHost;
     await FirebaseAuth.instance.useAuthEmulator(host, 9099);
     FirebaseFirestore.instance.useFirestoreEmulator(host, 8080);
+    FirebaseStorage.instance.useStorageEmulator(host, 9199);
   }
 
   domain.User? restoredUser;

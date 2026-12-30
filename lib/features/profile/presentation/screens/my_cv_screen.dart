@@ -32,12 +32,9 @@ class _MyCvScreenState extends ConsumerState<MyCvScreen> {
       if (files.isEmpty) return;
 
       final file = files.first;
-      final reference = (file.path != null && file.path!.trim().isNotEmpty)
-          ? file.path!.trim()
-          : file.name.trim();
-      if (reference.isEmpty) return;
-
       setState(() => _isSavingCv = true);
+      final reference =
+          await ref.read(cvStorageDataSourceProvider).upload(file);
       await ref.read(updateProfileProvider)(
         profile.copyWith(cvUrl: reference),
       );
@@ -92,7 +89,8 @@ class _MyCvScreenState extends ConsumerState<MyCvScreen> {
           }
 
           final savedCv = profile.cvUrl?.trim();
-          final hasSavedCv = savedCv != null && savedCv.isNotEmpty;
+          final hasSavedCv =
+              savedCv != null && savedCv.startsWith('cvs/${user.id}/');
 
           return ListView(
             padding: const EdgeInsets.all(20),

@@ -12,6 +12,7 @@ try {
     $apiEnvironment = @{
         FIREBASE_AUTH_EMULATOR_HOST = '127.0.0.1:9099'
         FIRESTORE_EMULATOR_HOST = '127.0.0.1:8080'
+        FIREBASE_STORAGE_EMULATOR_HOST = '127.0.0.1:9199'
         GCLOUD_PROJECT = 'jobhub-smny'
         FIREBASE_PROJECT_ID = 'jobhub-smny'
         JOBHUB_LOCAL_API_PORT = '5001'
@@ -53,7 +54,7 @@ try {
         '--project'
         'jobhub-smny'
         '--only'
-        'auth,firestore'
+        'auth,firestore,storage'
         '--export-on-exit=./emulator-data'
     )
     if (Test-Path './emulator-data/firebase-export-metadata.json') {

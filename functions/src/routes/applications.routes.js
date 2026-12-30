@@ -30,6 +30,12 @@ function createApplicationsRouter({
     roleMiddleware('employer'),
     controller.getByJob,
   );
+  router.get(
+    '/:applicationId/cv',
+    authenticate,
+    roleMiddleware('employer'),
+    controller.downloadCv,
+  );
   router.get('/:applicationId', authenticate, controller.getById);
   router.patch(
     '/:applicationId/status',

@@ -133,11 +133,11 @@ Start the local Firebase Emulator Suite from the repository root:
 
 ```bash
 npx firebase-tools emulators:start \
-  --only auth,firestore,functions \
+  --only auth,firestore,storage,functions \
   --project jobhub-smny
 ```
 
-The configured emulator ports are Auth `9099`, Functions `5001`, and Firestore `8080`; the Emulator UI is enabled by Firebase CLI. The Android emulator API base URL is:
+The configured emulator ports are Auth `9099`, Functions `5001`, Firestore `8080`, and Storage `9199`; the Emulator UI is enabled by Firebase CLI. CV uploads use the Storage emulator in development. The Android emulator API base URL is:
 
 ```text
 http://10.0.2.2:5001/jobhub-smny/us-central1/api

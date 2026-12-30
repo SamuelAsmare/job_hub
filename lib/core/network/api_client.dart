@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
@@ -72,6 +73,69 @@ class ApiClient {
       requiresAuth: requiresAuth,
       decode: decode,
     );
+  }
+
+  Future<Uint8List> getBytes(
+    String path, {
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+  }) async {
+    final request = http.Request('GET', _buildUri(path, null));
+    request.headers['Accept'] = 'application/octet-stream';
+    request.headers.addAll(headers ?? const {});
+
+    if (requiresAuth) {
+      final token = await _getIdToken();
+      request.headers.removeWhere(
+        (name, value) => name.toLowerCase() == 'authorization',
+      );
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+
+    try {
+      final streamedResponse =
+          await _httpClient.send(request).timeout(_timeout);
+      final response =
+          await http.Response.fromStream(streamedResponse).timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        Object? decoded;
+        try {
+          decoded = jsonDecode(response.body);
+        } on FormatException {
+          decoded = null;
+        }
+        throw _httpException(response.statusCode, decoded);
+      }
+      return response.bodyBytes;
+    } on TimeoutException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message: 'The request timed out. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on SocketException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The download failed unexpectedly.',
+        code: 'UNKNOWN_ERROR',
+      );
+    }
   }
 
   Future<ApiResponse<T>> post<T>(

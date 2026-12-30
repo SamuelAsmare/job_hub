@@ -47,6 +47,23 @@ function createApplicationsController(service = applicationsService) {
         return next(error);
       }
     },
+    async downloadCv(req, res, next) {
+      try {
+        const result = await service.getCvFile(
+          req.user.uid,
+          req.user.role,
+          req.params.applicationId,
+        );
+        res.setHeader('Content-Type', result.contentType);
+        res.setHeader('Cache-Control', 'private, no-store');
+        res.attachment(result.fileName);
+        const stream = result.file.createReadStream();
+        stream.on('error', next);
+        stream.pipe(res);
+      } catch (error) {
+        return next(error);
+      }
+    },
     async updateStatus(req, res, next) {
       try {
         const payload = validateApplicationStatus(req.body);

@@ -39,6 +39,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
     if (_selectedCv != null || _dismissedSavedCv) return null;
     final cvUrl = ref.read(profileProvider).value?.cvUrl;
     if (cvUrl == null || cvUrl.trim().isEmpty) return null;
+    if (!cvUrl.startsWith('cvs/${widget.applicantId}/')) return null;
     return cvUrl.trim();
   }
 
@@ -160,7 +161,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
         companyName: widget.job.companyName,
         applicantId: widget.applicantId,
         cvReference: _selectedCv != null
-            ? (_selectedCv!.path ?? _selectedCv!.name)
+            ? await ref.read(cvStorageDataSourceProvider).upload(_selectedCv!)
             : savedCvUrl!,
         cvFileName: _selectedCv != null
             ? _selectedCv!.name
@@ -218,7 +219,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
     final savedCvUrl = (_selectedCv == null &&
             !_dismissedSavedCv &&
             profileCvUrl != null &&
-            profileCvUrl.isNotEmpty)
+            profileCvUrl.startsWith('cvs/${widget.applicantId}/'))
         ? profileCvUrl
         : null;
 
