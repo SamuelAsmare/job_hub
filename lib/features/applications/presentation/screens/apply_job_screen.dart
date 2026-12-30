@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../jobs/domain/models/job.dart';
+import '../../../profile/data/datasources/cv_storage_data_source.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 import '../../domain/models/application.dart';
 import '../../../../core/providers/api_client_provider.dart';
@@ -38,9 +40,11 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
   String? _activeSavedCvUrl() {
     if (_selectedCv != null || _dismissedSavedCv) return null;
     final cvUrl = ref.read(profileProvider).value?.cvUrl;
-    if (cvUrl == null || cvUrl.trim().isEmpty) return null;
-    if (!cvUrl.startsWith('cvs/${widget.applicantId}/')) return null;
-    return cvUrl.trim();
+    if (!CvStorageDataSource.isValidStorageReference(
+        cvUrl, widget.applicantId)) {
+      return null;
+    }
+    return cvUrl!.trim();
   }
 
   String _fileNameFromPath(String path) {
@@ -70,6 +74,18 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
       setState(() {
         _selectedCv = files.first;
       });
+    } on FormatException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CV upload failed: ${error.message}')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Application failed: ${error.message}')),
+      );
     } catch (error) {
       if (!mounted) return;
 
@@ -153,6 +169,17 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
         throw Exception('You have already applied for this job.');
       }
 
+      final String cvReference;
+      final String cvFileName;
+      if (_selectedCv != null) {
+        cvReference =
+            await ref.read(cvStorageDataSourceProvider).upload(_selectedCv!);
+        cvFileName = _selectedCv!.name;
+      } else {
+        cvReference = savedCvUrl!;
+        cvFileName = _fileNameFromPath(savedCvUrl);
+      }
+
       final application = Application(
         id: '${widget.job.id}_${widget.applicantId}_'
             '${DateTime.now().microsecondsSinceEpoch}',
@@ -160,12 +187,8 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
         jobTitle: widget.job.title,
         companyName: widget.job.companyName,
         applicantId: widget.applicantId,
-        cvReference: _selectedCv != null
-            ? await ref.read(cvStorageDataSourceProvider).upload(_selectedCv!)
-            : savedCvUrl!,
-        cvFileName: _selectedCv != null
-            ? _selectedCv!.name
-            : _fileNameFromPath(savedCvUrl!),
+        cvReference: cvReference,
+        cvFileName: cvFileName,
         coverLetter: _coverLetterController.text.trim(),
         appliedAt: DateTime.now(),
         status: ApplicationStatus.pending,
@@ -198,6 +221,18 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
       } else {
         Navigator.of(context).pop(true);
       }
+    } on FormatException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CV upload failed: ${error.message}')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Application failed: ${error.message}')),
+      );
     } catch (error) {
       if (!mounted) return;
 
@@ -216,12 +251,16 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
   @override
   Widget build(BuildContext context) {
     final profileCvUrl = ref.watch(profileProvider).value?.cvUrl?.trim();
-    final savedCvUrl = (_selectedCv == null &&
-            !_dismissedSavedCv &&
-            profileCvUrl != null &&
-            profileCvUrl.startsWith('cvs/${widget.applicantId}/'))
-        ? profileCvUrl
-        : null;
+    final hasValidSavedCv = CvStorageDataSource.isValidStorageReference(
+      profileCvUrl,
+      widget.applicantId,
+    );
+    final hasLegacySavedCv =
+        profileCvUrl != null && profileCvUrl.isNotEmpty && !hasValidSavedCv;
+    final savedCvUrl =
+        (_selectedCv == null && !_dismissedSavedCv && hasValidSavedCv)
+            ? profileCvUrl
+            : null;
 
     return Scaffold(
       appBar: AppBar(
@@ -288,6 +327,14 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
                             });
                           },
                     icon: const Icon(Icons.close),
+                  ),
+                ),
+              ] else if (hasLegacySavedCv) ...[
+                const SizedBox(height: 10),
+                Text(
+                  'CV unavailable, please upload again',
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.error,
                   ),
                 ),
               ],

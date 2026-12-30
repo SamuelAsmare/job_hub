@@ -2,7 +2,9 @@ import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../../core/errors/api_exception.dart';
 import '../../../authentication/presentation/providers/auth_provider.dart';
+import '../../data/datasources/cv_storage_data_source.dart';
 import '../../domain/models/job_seeker_profile.dart';
 import '../providers/profile_provider.dart';
 
@@ -41,6 +43,11 @@ class _MyCvScreenState extends ConsumerState<MyCvScreen> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Saved CV: ${file.name}')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(error.message)),
       );
     } on FormatException catch (error) {
       if (!mounted) return;
@@ -100,7 +107,9 @@ class _MyCvScreenState extends ConsumerState<MyCvScreen> {
 
           final savedCv = profile.cvUrl?.trim();
           final hasSavedCv =
-              savedCv != null && savedCv.startsWith('cvs/${user.id}/');
+              CvStorageDataSource.isValidStorageReference(savedCv, user.id);
+          final hasLegacyCv =
+              savedCv != null && savedCv.isNotEmpty && !hasSavedCv;
 
           return ListView(
             padding: const EdgeInsets.all(20),
@@ -122,8 +131,10 @@ class _MyCvScreenState extends ConsumerState<MyCvScreen> {
                       const SizedBox(height: 8),
                       Text(
                         hasSavedCv
-                            ? _fileNameFromPath(savedCv)
-                            : 'No CV file attached',
+                            ? _fileNameFromPath(savedCv!)
+                            : hasLegacyCv
+                                ? 'CV unavailable, please upload again'
+                                : 'No CV file attached',
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 12),

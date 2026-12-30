@@ -19,6 +19,10 @@ function errorMiddleware(error, req, res, next) {
     return sendError(res, 400, 'BAD_REQUEST', 'The request body contains invalid JSON.');
   }
 
+  if (error?.type === 'entity.too.large') {
+    return sendError(res, 413, 'FILE_TOO_LARGE', 'CV file must be 5 MB or smaller.');
+  }
+
   const status =
     Number.isInteger(error?.status) && error.status >= 400 && error.status < 600
       ? error.status

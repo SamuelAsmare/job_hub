@@ -1,6 +1,5 @@
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
-const { Readable } = require('node:stream');
 const express = require('express');
 const request = require('supertest');
 
@@ -9,7 +8,7 @@ const app = require('../src/app');
 const { createApplicationsRouter } = require('../src/routes/applications.routes');
 const { createApplicationsController } = require('../src/controllers/applications.controller');
 const { createApplicationsService } = require('../src/services/applications.service');
-const { errorMiddleware } = require('../src/middleware/error.middleware');
+const { errorMiddleware, HttpError } = require('../src/middleware/error.middleware');
 
 class InMemoryFirestore {
   constructor() {
@@ -95,12 +94,14 @@ class InMemoryFirestore {
 describe('Applications backend API', () => {
   let mockDb;
   let mockFiles;
+  let failNextUpload;
   let cvApp;
   let originals;
 
   beforeEach(() => {
     mockDb = new InMemoryFirestore();
     mockFiles = new Map();
+    failNextUpload = false;
     originals = {
       collection: db.collection,
       runTransaction: db.runTransaction,
@@ -117,14 +118,36 @@ describe('Applications backend API', () => {
     db.runTransaction = undefined;
     admin.firestore.FieldValue.serverTimestamp = () => ({ _isServerTimestamp: true });
 
-    const mockBucket = {
-      file: (path) => ({
-        exists: async () => [mockFiles.has(path)],
-        createReadStream: () => Readable.from([mockFiles.get(path) ?? Buffer.alloc(0)]),
-      }),
+    const mockStorage = {
+      async uploadObject({ objectPath, bytes, contentType }) {
+        if (failNextUpload) {
+          throw new HttpError(
+            502,
+            'CV_UPLOAD_FAILED',
+            'Could not upload CV right now. Please try again.',
+          );
+        }
+        mockFiles.set(objectPath, { bytes, contentType });
+        return { objectPath };
+      },
+      async createSignedUrl({ objectPath, expiresIn = 60 }) {
+        if (!mockFiles.has(objectPath)) {
+          throw new HttpError(
+            404,
+            'CV_UNAVAILABLE',
+            'CV unavailable, please upload again',
+          );
+        }
+        return {
+          signedUrl: `https://example.supabase.co/storage/v1/object/sign/cvs/${objectPath}?token=short-lived`,
+          expiresIn,
+        };
+      },
     };
-    const cvService = createApplicationsService({ storageBucket: mockBucket });
+    const cvService = createApplicationsService({ storageService: mockStorage });
     cvApp = express();
+    cvApp.use('/applications/cv', express.raw({ type: () => true, limit: '6mb' }));
+    cvApp.use(express.json());
     cvApp.use('/applications', createApplicationsRouter({
       controller: createApplicationsController(cvService),
     }));
@@ -279,53 +302,150 @@ describe('Applications backend API', () => {
     assert.equal(applicants.body.data.length, 1);
   });
 
-  it('rejects application creation with an invalid or cross-user cvReference', async () => {
+  it('accepts legacy local cvReference from older app versions on POST /applications', async () => {
     mockDb.seed('jobs', 'job_1', { id: 'job_1', title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' });
 
-    const crossUser = await request(app).post('/applications')
+    const legacy = await request(app).post('/applications')
       .set('Authorization', bearer('seeker-1'))
-      .send({ jobId: 'job_1', cvReference: 'cvs/seeker_2/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
-    assert.equal(crossUser.status, 422);
-    assert.equal(crossUser.body.error.code, 'VALIDATION_ERROR');
-
-    const localPath = await request(app).post('/applications')
-      .set('Authorization', bearer('seeker-1'))
-      .send({ jobId: 'job_1', cvReference: '/storage/emulated/0/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
-    assert.equal(localPath.status, 422);
-    assert.equal(localPath.body.error.code, 'VALIDATION_ERROR');
+      .send({
+        jobId: 'job_1',
+        cvReference: '/data/data/com.smny.job_hub/cache/file_picker/123/cv.pdf',
+        cvFileName: 'cv.pdf',
+        coverLetter: 'Hi',
+      });
+    assert.equal(legacy.status, 201);
+    assert.equal(
+      legacy.body.data.cvReference,
+      '/data/data/com.smny.job_hub/cache/file_picker/123/cv.pdf',
+    );
   });
 
-  it('streams applicant CV only to the owning employer and enforces 403/404', async () => {
+  it('uploads PDF and DOCX CVs to Supabase storage with validation and size limit', async () => {
+    const pdfBytes = Buffer.from('%PDF-1.4 sample content');
+    const pdfRes = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .set('Content-Type', 'application/pdf')
+      .set('X-File-Name', 'my resume.pdf')
+      .send(pdfBytes);
+    assert.equal(pdfRes.status, 201);
+    assert.match(pdfRes.body.data.cvReference, /^seeker_1\/\d+_[0-9a-f-]+_my_resume\.pdf$/);
+    assert.equal(pdfRes.body.data.cvFileName, 'my_resume.pdf');
+    assert.equal(mockFiles.has(pdfRes.body.data.cvReference), true);
+
+    const docxBytes = Buffer.from([0x50, 0x4b, 0x03, 0x04, 0x14, 0x00]);
+    const docxRes = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .set('Content-Type', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document')
+      .set('X-File-Name', 'resume.docx')
+      .send(docxBytes);
+    assert.equal(docxRes.status, 201);
+    assert.match(docxRes.body.data.cvReference, /^seeker_1\/\d+_[0-9a-f-]+_resume\.docx$/);
+
+    const employerUpload = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('emp-1'))
+      .set('Content-Type', 'application/pdf')
+      .set('X-File-Name', 'resume.pdf')
+      .send(pdfBytes);
+    assert.equal(employerUpload.status, 403);
+
+    const wrongType = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .set('Content-Type', 'text/plain')
+      .set('X-File-Name', 'notes.txt')
+      .send(Buffer.from('plain text'));
+    assert.equal(wrongType.status, 422);
+    assert.equal(wrongType.body.error.code, 'INVALID_FILE_TYPE');
+
+    const spoofedPdf = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .set('Content-Type', 'application/pdf')
+      .set('X-File-Name', 'fake.pdf')
+      .send(Buffer.from('not a pdf'));
+    assert.equal(spoofedPdf.status, 422);
+    assert.equal(spoofedPdf.body.error.code, 'INVALID_FILE_TYPE');
+
+    const oversized = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .set('Content-Type', 'application/pdf')
+      .set('X-File-Name', 'big.pdf')
+      .send(Buffer.concat([Buffer.from('%PDF-1.4'), Buffer.alloc(5 * 1024 * 1024)]));
+    assert.equal(oversized.status, 413);
+    assert.equal(oversized.body.error.code, 'FILE_TOO_LARGE');
+
+    failNextUpload = true;
+    const failedUpload = await request(cvApp)
+      .post('/applications/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .set('Content-Type', 'application/pdf')
+      .set('X-File-Name', 'resume.pdf')
+      .send(pdfBytes);
+    assert.equal(failedUpload.status, 502);
+    assert.equal(failedUpload.body.error.code, 'CV_UPLOAD_FAILED');
+  });
+
+  it('returns short-lived signed CV URL to applicant and owning employer, enforces 403/404, and supports re-upload', async () => {
     mockDb.seed('jobs', 'job_1', { id: 'job_1', title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' });
     mockDb.seed('applications', 'job_1_seeker_1', {
       id: 'job_1_seeker_1', jobId: 'job_1', jobTitle: 'Job', companyName: 'Co',
       applicantId: 'seeker_1', employerId: 'emp_1',
-      cvReference: 'cvs/seeker_1/abebe_cv.pdf', cvFileName: 'abebe_cv.pdf',
+      cvReference: 'seeker_1/123_abebe_cv.pdf', cvFileName: 'abebe_cv.pdf',
       coverLetter: 'Hi', appliedAt: '2026-12-20T00:00:00.000Z', status: 'pending',
     });
-    mockFiles.set('cvs/seeker_1/abebe_cv.pdf', Buffer.from('%PDF-1.4 sample'));
+    mockFiles.set('seeker_1/123_abebe_cv.pdf', {
+      bytes: Buffer.from('%PDF-1.4 sample'),
+      contentType: 'application/pdf',
+    });
 
-    const ok = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+    const empOk = await request(cvApp).get('/applications/job_1_seeker_1/cv')
       .set('Authorization', bearer('emp-1'));
-    assert.equal(ok.status, 200);
-    assert.equal(ok.headers['content-type'], 'application/pdf');
-    assert.equal(ok.headers['x-content-type-options'], 'nosniff');
-    assert.equal(ok.headers['cache-control'], 'private, no-store');
-    assert.match(ok.headers['content-disposition'], /attachment; filename="abebe_cv\.pdf"/);
-    assert.equal(Buffer.from(ok.body).toString(), '%PDF-1.4 sample');
+    assert.equal(empOk.status, 200);
+    assert.equal(empOk.headers['cache-control'], 'private, no-store');
+    assert.match(empOk.body.data.signedUrl, /^https:\/\/example\.supabase\.co\/storage\/v1\/object\/sign\/cvs\/seeker_1\/123_abebe_cv\.pdf/);
+    assert.equal(empOk.body.data.fileName, 'abebe_cv.pdf');
+
+    const seekerOk = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+      .set('Authorization', bearer('seeker-1'));
+    assert.equal(seekerOk.status, 200);
+    assert.equal(seekerOk.body.data.signedUrl, empOk.body.data.signedUrl);
 
     const otherEmployer = await request(cvApp).get('/applications/job_1_seeker_1/cv')
       .set('Authorization', bearer('emp-2'));
     assert.equal(otherEmployer.status, 403);
 
-    const seeker = await request(cvApp).get('/applications/job_1_seeker_1/cv')
-      .set('Authorization', bearer('seeker-1'));
-    assert.equal(seeker.status, 403);
+    const otherSeeker = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+      .set('Authorization', bearer('seeker-2'));
+    assert.equal(otherSeeker.status, 403);
 
-    mockFiles.delete('cvs/seeker_1/abebe_cv.pdf');
-    const missingFile = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+    // Legacy local-path application returns CV_UNAVAILABLE
+    mockDb.seed('applications', 'job_1_seeker_legacy', {
+      id: 'job_1_seeker_legacy', jobId: 'job_1', jobTitle: 'Job', companyName: 'Co',
+      applicantId: 'seeker_1', employerId: 'emp_1',
+      cvReference: '/data/data/com.smny.job_hub/cache/file_picker/old.pdf',
+      cvFileName: 'old.pdf',
+      coverLetter: 'Hi', appliedAt: '2026-12-20T00:00:00.000Z', status: 'pending',
+    });
+    const legacyGet = await request(cvApp).get('/applications/job_1_seeker_legacy/cv')
       .set('Authorization', bearer('emp-1'));
-    assert.equal(missingFile.status, 404);
-    assert.equal(missingFile.body.error.code, 'CV_NOT_FOUND');
+    assert.equal(legacyGet.status, 404);
+    assert.equal(legacyGet.body.error.code, 'CV_UNAVAILABLE');
+    assert.equal(legacyGet.body.error.message, 'CV unavailable, please upload again');
+
+    // Applicant can re-upload CV on legacy application
+    const otherReupload = await request(cvApp).patch('/applications/job_1_seeker_legacy/cv')
+      .set('Authorization', bearer('seeker-2'))
+      .send({ cvReference: 'seeker_2/new.pdf', cvFileName: 'new.pdf' });
+    assert.equal(otherReupload.status, 403);
+
+    const reupload = await request(cvApp).patch('/applications/job_1_seeker_legacy/cv')
+      .set('Authorization', bearer('seeker-1'))
+      .send({ cvReference: 'seeker_1/123_abebe_cv.pdf', cvFileName: 'abebe_cv.pdf' });
+    assert.equal(reupload.status, 200);
+    assert.equal(reupload.body.data.cvReference, 'seeker_1/123_abebe_cv.pdf');
   });
 });

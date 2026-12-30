@@ -1,5 +1,13 @@
+const crypto = require('node:crypto');
+const path = require('node:path');
 const { admin, firestore: defaultFirestore } = require('../config/firebase');
 const { HttpError } = require('../middleware/error.middleware');
+const { createSupabaseStorageService } = require('./supabase_storage.service');
+
+const MAX_CV_BYTES = 5 * 1024 * 1024;
+const PDF_CONTENT_TYPE = 'application/pdf';
+const DOCX_CONTENT_TYPE =
+  'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
 
 function toIsoString(value) {
   if (value === null || value === undefined) return null;
@@ -30,31 +38,113 @@ function serializeApplication(doc) {
   };
 }
 
+function isPdfBuffer(bytes) {
+  return (
+    bytes.length >= 5 &&
+    bytes[0] === 0x25 &&
+    bytes[1] === 0x50 &&
+    bytes[2] === 0x44 &&
+    bytes[3] === 0x46 &&
+    bytes[4] === 0x2d
+  );
+}
+
+function isDocxBuffer(bytes) {
+  return (
+    bytes.length >= 4 &&
+    bytes[0] === 0x50 &&
+    bytes[1] === 0x4b &&
+    bytes[2] === 0x03 &&
+    bytes[3] === 0x04
+  );
+}
+
+function resolveValidatedCvFile({ bytes, fileName, contentType }) {
+  if (!Buffer.isBuffer(bytes) || bytes.length === 0) {
+    throw new HttpError(422, 'VALIDATION_ERROR', 'CV file must not be empty.');
+  }
+  if (bytes.length > MAX_CV_BYTES) {
+    throw new HttpError(413, 'FILE_TOO_LARGE', 'CV file must be 5 MB or smaller.');
+  }
+
+  const baseName = path.basename(String(fileName || '').trim());
+  const safeBaseName = baseName.replace(/[^A-Za-z0-9._-]/g, '_');
+  const ext = path.extname(safeBaseName).toLowerCase();
+  const normalizedType = String(contentType || '')
+    .split(';')[0]
+    .trim()
+    .toLowerCase();
+
+  const isPdf = ext === '.pdf' || (!ext && normalizedType === PDF_CONTENT_TYPE);
+  const isDocx =
+    ext === '.docx' || (!ext && normalizedType === DOCX_CONTENT_TYPE);
+
+  if (isPdf && isPdfBuffer(bytes)) {
+    return {
+      safeFileName: safeBaseName.toLowerCase().endsWith('.pdf')
+        ? safeBaseName
+        : 'cv.pdf',
+      contentType: PDF_CONTENT_TYPE,
+    };
+  }
+  if (isDocx && isDocxBuffer(bytes)) {
+    return {
+      safeFileName: safeBaseName.toLowerCase().endsWith('.docx')
+        ? safeBaseName
+        : 'cv.docx',
+      contentType: DOCX_CONTENT_TYPE,
+    };
+  }
+
+  throw new HttpError(
+    422,
+    'INVALID_FILE_TYPE',
+    'Choose a valid PDF or DOCX file.',
+  );
+}
+
+function resolveSupabaseObjectPath(applicantId, cvReference) {
+  if (typeof cvReference !== 'string') return null;
+  const trimmed = cvReference.trim();
+  if (!trimmed || trimmed.includes('..')) return null;
+
+  const normalized = trimmed.startsWith('cvs/')
+    ? trimmed.slice('cvs/'.length)
+    : trimmed;
+
+  const expectedPrefix = `${applicantId}/`;
+  if (!normalized.startsWith(expectedPrefix) || normalized.length <= expectedPrefix.length) {
+    return null;
+  }
+  return normalized;
+}
+
 function createApplicationsService({
   firestore = defaultFirestore,
   FieldValue = admin.firestore.FieldValue,
-  storageBucket,
+  storageService,
 } = {}) {
-  function getStorageBucket() {
-    return storageBucket || admin.storage().bucket(
-      process.env.FIREBASE_STORAGE_BUCKET || 'jobhub-smny.firebasestorage.app',
-    );
+  function getStorageService() {
+    return storageService || createSupabaseStorageService();
+  }
+
+  async function uploadCv(uid, { bytes, fileName, contentType }) {
+    const validated = resolveValidatedCvFile({ bytes, fileName, contentType });
+    const objectPath = `${uid}/${Date.now()}_${crypto.randomUUID()}_${validated.safeFileName}`;
+
+    await getStorageService().uploadObject({
+      objectPath,
+      bytes,
+      contentType: validated.contentType,
+    });
+
+    return {
+      cvReference: objectPath,
+      cvFileName: validated.safeFileName,
+    };
   }
 
   async function createApplication(uid, payload) {
-    const expectedPrefix = `cvs/${uid}/`;
-    if (
-      typeof payload.cvReference !== 'string' ||
-      !payload.cvReference.startsWith(expectedPrefix) ||
-      payload.cvReference.length <= expectedPrefix.length ||
-      payload.cvReference.includes('..')
-    ) {
-      throw new HttpError(
-        422,
-        'VALIDATION_ERROR',
-        'cvReference must reference an uploaded CV for the applicant.',
-      );
-    }
 
     const jobRef = firestore.collection('jobs').doc(payload.jobId);
     const jobDoc = await jobRef.get();
@@ -202,26 +292,65 @@ function createApplicationsService({
     return snap.docs.map(serializeApplication);
   }
 
-  async function getCvFile(uid, role, applicationId) {
+  async function getCvSignedUrl(uid, role, applicationId) {
     const application = await getApplicationById(uid, role, applicationId);
-    const expectedPrefix = `cvs/${application.applicantId}/`;
-    if (!application.cvReference?.startsWith(expectedPrefix)) {
-      throw new HttpError(404, 'CV_NOT_FOUND', 'The applicant CV is not available.');
+    const objectPath = resolveSupabaseObjectPath(
+      application.applicantId,
+      application.cvReference,
+    );
+    if (!objectPath) {
+      throw new HttpError(
+        404,
+        'CV_UNAVAILABLE',
+        'CV unavailable, please upload again',
+      );
     }
 
-    const file = getStorageBucket().file(application.cvReference);
-    const [exists] = await file.exists();
-    if (!exists) {
-      throw new HttpError(404, 'CV_NOT_FOUND', 'The applicant CV is not available.');
-    }
+    const { signedUrl, expiresIn } = await getStorageService().createSignedUrl({
+      objectPath,
+      expiresIn: 60,
+    });
 
     return {
-      file,
+      signedUrl,
       fileName: application.cvFileName,
-      contentType: application.cvFileName.toLowerCase().endsWith('.pdf')
-        ? 'application/pdf'
-        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+      expiresIn,
     };
+  }
+
+  async function updateApplicationCv(uid, applicationId, payload) {
+    const objectPath = resolveSupabaseObjectPath(uid, payload.cvReference);
+    if (!objectPath) {
+      throw new HttpError(
+        422,
+        'VALIDATION_ERROR',
+        'cvReference must reference an uploaded CV for the applicant.',
+      );
+    }
+
+    const ref = firestore.collection('applications').doc(applicationId);
+    const doc = await ref.get();
+    if (!doc.exists) {
+      throw new HttpError(404, 'NOT_FOUND', 'Application not found.');
+    }
+
+    const data = doc.data();
+    if (data.applicantId !== uid) {
+      throw new HttpError(
+        403,
+        'FORBIDDEN',
+        'You do not have access to this application.',
+      );
+    }
+
+    const now = FieldValue.serverTimestamp();
+    await ref.update({
+      cvReference: objectPath,
+      cvFileName: payload.cvFileName,
+      updatedAt: now,
+    });
+    const updated = await ref.get();
+    return serializeApplication(updated);
   }
 
   async function updateApplicationStatus(uid, applicationId, payload) {
@@ -269,11 +398,13 @@ function createApplicationsService({
   }
 
   return {
+    uploadCv,
     createApplication,
     getApplicationsByApplicant,
     getApplicationById,
     getApplicationsByJob,
-    getCvFile,
+    getCvSignedUrl,
+    updateApplicationCv,
     updateApplicationStatus,
   };
 }

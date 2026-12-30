@@ -7,11 +7,13 @@ import 'package:open_filex/open_filex.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/router/route_names.dart';
 import '../../../../core/providers/api_client_provider.dart';
 import '../../../applications/presentation/providers/application_provider.dart';
 import '../../../applications/domain/models/application.dart';
 import '../../../applications/data/datasources/application_remote_datasource.dart';
+import '../../../profile/data/datasources/cv_storage_data_source.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 
 class ApplicantsScreen extends ConsumerStatefulWidget {
@@ -37,6 +39,20 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
     Application application, {
     VoidCallback? onStateChanged,
   }) async {
+    if (!CvStorageDataSource.isValidStorageReference(
+      application.cvReference,
+      application.applicantId,
+    )) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('CV unavailable, please upload again'),
+          ),
+        );
+      }
+      return;
+    }
+
     if (_downloadingApplicationId == application.id) return;
     setState(() => _downloadingApplicationId = application.id);
     onStateChanged?.call();
@@ -63,6 +79,15 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                   Text('Could not open the downloaded CV: ${result.message}')),
         );
       }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final message = (error.code == 'CV_UNAVAILABLE' ||
+              error.type == ApiErrorType.notFound)
+          ? 'CV unavailable, please upload again'
+          : 'Could not download this CV: ${error.message}';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
     } catch (error) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
