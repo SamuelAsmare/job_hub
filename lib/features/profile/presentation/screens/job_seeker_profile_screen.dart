@@ -348,9 +348,11 @@ class _ProfileSection extends StatelessWidget {
               children: [
                 Icon(icon),
                 const SizedBox(width: 8),
-                Text(
-                  title,
-                  style: Theme.of(context).textTheme.titleMedium,
+                Expanded(
+                  child: Text(
+                    title,
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
                 ),
               ],
             ),
@@ -437,6 +439,7 @@ class _ProfileInput extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: TextField(
+        stylusHandwritingEnabled: false,
         controller: controller,
         maxLines: maxLines,
         decoration: InputDecoration(

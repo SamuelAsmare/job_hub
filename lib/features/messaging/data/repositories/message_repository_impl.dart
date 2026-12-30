@@ -10,6 +10,7 @@ class MessageRepositoryImpl implements MessageRepository {
 
   @override
   Future<Conversation> getOrCreateConversation({
+    String? jobId,
     required String currentUserId,
     required String currentUserName,
     required String otherUserId,

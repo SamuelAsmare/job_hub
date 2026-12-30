@@ -7,3 +7,7 @@ abstract class NotificationRepository {
 
   Future<void> markAllAsRead(String userId);
 }
+
+abstract interface class LiveNotificationRepository {
+  Stream<List<Notification>> watchNotifications(String userId);
+}

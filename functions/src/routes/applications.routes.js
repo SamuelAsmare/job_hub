@@ -1,14 +1,17 @@
 const express = require('express');
 const { authMiddleware, requireRole } = require('../middleware/auth.middleware');
+const { createResumeReviewController } = require('../controllers/resume_review.controller');
 const { createApplicationsController } = require('../controllers/applications.controller');
 
 function createApplicationsRouter({
   authenticate = authMiddleware,
   roleMiddleware = requireRole,
   controller = createApplicationsController(),
+  resumeReviewController = createResumeReviewController(),
 } = {}) {
   const router = express.Router();
 
+  router.post('/resume-review', authenticate, roleMiddleware('jobSeeker'), resumeReviewController.review);
   router.post(
     '/',
     authenticate,

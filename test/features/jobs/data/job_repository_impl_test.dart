@@ -39,6 +39,15 @@ class FakeJobRemoteDataSource implements JobRemoteDataSource {
   }
 
   @override
+  Future<List<Job>> getJobsByLocation(String location) async {
+    if (shouldFail) throw Exception('API unavailable');
+    return jobs
+        .where((job) =>
+            job.location.toLowerCase().contains(location.toLowerCase()))
+        .toList();
+  }
+
+  @override
   Future<List<Job>> getNearbyJobs({
     required double latitude,
     required double longitude,
@@ -53,6 +62,13 @@ class FakeJobRemoteDataSource implements JobRemoteDataSource {
 
   @override
   void close() {}
+}
+
+class _FailingJobCache extends JobLocalDataSource {
+  @override
+  Future<void> saveJobs(List<Job> jobs) async {
+    throw Exception('Cache unavailable');
+  }
 }
 
 void main() {
@@ -87,6 +103,14 @@ void main() {
 
       expect(cachedJobs.length, 3);
       expect(cachedJobs.first.id, 'job_001');
+    });
+
+    test('returns fresh jobs even when caching fails', () async {
+      final repository = JobRepositoryImpl(
+        localDataSource: _FailingJobCache(),
+        remoteDataSource: remoteDataSource,
+      );
+      expect(await repository.getJobs(), remoteDataSource.jobs);
     });
 
     test('uses local cache when remote request fails', () async {
@@ -167,37 +191,17 @@ void main() {
       expect(jobs.first.id, 'job_001');
     });
 
-    test('nearby fallback returns only coordinate-based in-radius jobs',
-        () async {
-      final remoteLabeledJob = sampleJobs.first.copyWith(
-        location: 'Remote',
-        latitude: 8.995,
-        longitude: 38.787,
-      );
-      final nearbyJob = sampleJobs.last.copyWith(
-        latitude: 9.000,
-        longitude: 38.790,
-      );
-      final farJob = sampleJobs.last.copyWith(
-        latitude: 15,
-        longitude: 38.787,
-      );
-      final noCoordinatesJob = sampleJobs[1];
-      await localDataSource.saveJobs([
-        farJob,
-        noCoordinatesJob,
-        nearbyJob,
-        remoteLabeledJob,
-      ]);
+    test('nearby request errors are not hidden by cached results', () async {
       remoteDataSource.shouldFail = true;
 
-      final jobs = await repository.getNearbyJobs(
-        latitude: 8.995,
-        longitude: 38.787,
-        radiusInKm: 10,
+      await expectLater(
+        repository.getNearbyJobs(
+          latitude: 8.995,
+          longitude: 38.787,
+          radiusInKm: 10,
+        ),
+        throwsA(isA<Exception>()),
       );
-
-      expect(jobs, [remoteLabeledJob, nearbyJob]);
     });
 
     test('nearby results do not overwrite the full jobs cache', () async {

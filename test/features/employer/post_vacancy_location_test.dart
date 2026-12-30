@@ -64,11 +64,28 @@ void main() {
         find.byType(TextFormField).at(0), 'Flutter Developer');
     await tester.enterText(find.byType(TextFormField).at(1), 'Test Company');
     await tester.enterText(find.byType(TextFormField).at(2), '6 Kilo');
-    await tester.enterText(find.byType(TextFormField).at(4), 'Build apps');
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
-    await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'Flutter');
-    await tester.ensureVisible(find.text('Publish Vacancy'));
+    await tester.scrollUntilVisible(
+      find.text('Job Description'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Job Description'),
+      'Build apps',
+    );
+    await tester.scrollUntilVisible(
+      find.text('Requirements (one per line)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Requirements (one per line)'),
+      'Flutter',
+    );
+    await tester.scrollUntilVisible(
+      find.text('Publish Vacancy'), 250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Publish Vacancy'));
     await tester.pumpAndSettle();
@@ -130,6 +147,8 @@ void main() {
 
     await tester.tap(find.text('Set map location'));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Use device location'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Use this location'));
     await tester.pumpAndSettle();
 
@@ -139,11 +158,43 @@ void main() {
     );
     await tester.enterText(find.byType(TextFormField).at(1), 'Test Company');
     await tester.enterText(find.byType(TextFormField).at(2), '6 Kilo');
-    await tester.enterText(find.byType(TextFormField).at(4), 'Build apps');
-    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.scrollUntilVisible(
+      find.text('Job Description'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Job Description'),
+      'Build apps',
+    );
+    await tester.scrollUntilVisible(
+      find.text('Requirements (one per line)'),
+      250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Requirements (one per line)'),
+      'Flutter',
+    );
+    await tester.scrollUntilVisible(
+      find.text('Skills (comma separated)'),
+      -250,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Skills (comma separated)'),
+      'Flutter, Dart',
+    );
+    await tester
+        .ensureVisible(find.text('Set application deadline (required)'));
+    await tester.tap(find.text('Set application deadline (required)'));
     await tester.pumpAndSettle();
-    await tester.enterText(find.byType(TextFormField).last, 'Flutter');
-    await tester.ensureVisible(find.text('Publish Vacancy'));
+    await tester.tap(find.text('OK'));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Publish Vacancy'), 250,
+      scrollable: find.byType(Scrollable).first,
+    );
     await tester.pumpAndSettle();
     await tester.tap(find.text('Publish Vacancy'));
     await tester.pumpAndSettle();
@@ -151,5 +202,6 @@ void main() {
     expect(find.text('Vacancy saved'), findsOneWidget);
     expect(repository.createdVacancy?.latitude, 8.995);
     expect(repository.createdVacancy?.longitude, 38.787);
+    expect(repository.createdVacancy?.deadline, isNotNull);
   });
 }

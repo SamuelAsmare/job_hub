@@ -29,6 +29,18 @@ function createProfileRouter({ authMiddleware, profileService }) {
     controller.updateSeekerProfile,
   );
 
+  router.get(
+    "/seeker/:userId",
+    authMiddleware,
+    (req, res, next) => {
+      if (!["jobSeeker", "employer"].includes(req.user.role)) {
+        return requireRole("jobSeeker", "employer")(req, res, next);
+      }
+      return next();
+    },
+    controller.getSeekerProfileByUserId,
+  );
+
   return router;
 }
 

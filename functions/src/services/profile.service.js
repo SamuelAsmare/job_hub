@@ -63,30 +63,12 @@ function createProfileService({ firestore, timestamp = () => new Date() }) {
     return profile;
   }
 
-  async function getSeekerProfileByUserId(requester, targetUserId) {
-    if (requester.role === "jobSeeker") {
-      if (requester.uid !== targetUserId) {
-        throw new HttpError(
-          403,
-          "FORBIDDEN",
-          "You do not have permission to view this profile.",
-        );
-      }
-    } else if (requester.role === "employer") {
-      const appSnapshot = await firestore
-        .collection("applications")
-        .where("applicantId", "==", targetUserId)
-        .where("employerId", "==", requester.uid)
-        .get();
+  async function getSeekerProfileForViewer(viewer, userId) {
+    if (viewer.role === "jobSeeker" && viewer.uid === userId) {
+      return getSeekerProfileForResponse(userId);
+    }
 
-      if (appSnapshot.empty) {
-        throw new HttpError(
-          403,
-          "FORBIDDEN",
-          "You can only view profiles of applicants who applied to your jobs.",
-        );
-      }
-    } else {
+    if (viewer.role !== "employer") {
       throw new HttpError(
         403,
         "FORBIDDEN",
@@ -94,24 +76,55 @@ function createProfileService({ firestore, timestamp = () => new Date() }) {
       );
     }
 
-    const userSnapshot = await firestore
-      .collection("users")
-      .doc(targetUserId)
+    const applications = await firestore
+      .collection("applications")
+      .where("applicantId", "==", userId)
       .get();
 
-    if (!userSnapshot.exists) {
-      throw new HttpError(404, "NOT_FOUND", "Job seeker user not found.");
+    const hasApplication = applications.docs.some((application) => {
+      const data = application.data();
+      return data.employerId === viewer.uid;
+    });
+
+    if (!hasApplication) {
+      throw new HttpError(
+        403,
+        "FORBIDDEN",
+        "You do not have an application from this seeker.",
+      );
     }
 
-    const profile = await getSeekerProfile(targetUserId);
+    return getSeekerProfileForResponse(userId);
+  }
+
+  async function getSeekerProfileForResponse(userId) {
+    const userSnapshot = await firestore.collection("users").doc(userId).get();
+    if (!userSnapshot.exists) {
+      throw new HttpError(404, "NOT_FOUND", "User not found.");
+    }
+
+    const userData = userSnapshot.data();
+    const profileSnapshot = await firestore
+      .collection("jobSeekerProfiles")
+      .doc(userId)
+      .get();
+    const profile = profileSnapshot.exists
+      ? profileSnapshot.data()
+      : { userId, ...DEFAULT_PROFILE };
 
     return {
-      user: userSnapshot.data(),
+      user: {
+        id: userData.id || userId,
+        fullName: userData.fullName,
+        email: userData.email,
+        role: userData.role,
+        profileImage: userData.profileImage ?? null,
+      },
       profile,
     };
   }
 
-  return { getSeekerProfile, getSeekerProfileByUserId, updateSeekerProfile };
+  return { getSeekerProfile, updateSeekerProfile, getSeekerProfileForViewer };
 }
 
 module.exports = { createProfileService };

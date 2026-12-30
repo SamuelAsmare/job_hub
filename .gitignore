@@ -1,6 +1,8 @@
 # Environment variables and secrets
 .env
 .env.*
+*.local
+!*.example
 !.env.example
 !functions/.env.example
 *serviceAccount*.json
@@ -11,6 +13,8 @@ node_modules/
 .firebase/
 firebase-debug.log
 firebase-debug.*.log
+emulator-data/
+firebase-export-*/
 
 # Node.js
 node_modules/
@@ -34,6 +38,8 @@ android/.gradle/
 android/.kotlin/
 android/local.properties
 android/key.properties
+*.jks
+*.keystore
 
 # Operating system files
 .DS_Store

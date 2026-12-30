@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../notifications/presentation/widgets/notification_indicator.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -32,6 +33,12 @@ class EmployerDashboardScreen extends ConsumerWidget {
       appBar: AppBar(
         title: const Text('Employer Dashboard'),
         actions: [
+          IconButton(
+            tooltip: 'Messages',
+            onPressed: () => context.push(RouteNames.messages),
+            icon: const Icon(Icons.chat_bubble_outline),
+          ),
+          const NotificationIndicator(),
           IconButton(
             tooltip: 'Refresh',
             onPressed: () {
@@ -103,8 +110,10 @@ class EmployerDashboardScreen extends ConsumerWidget {
                           ),
                         ],
                         const SizedBox(height: 16),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
+                        Wrap(
+                          alignment: WrapAlignment.spaceAround,
+                          spacing: 16,
+                          runSpacing: 12,
                           children: [
                             _StatItem(
                               label: 'Total Vacancies',
@@ -120,55 +129,56 @@ class EmployerDashboardScreen extends ConsumerWidget {
                     ),
                   ),
                 ),
-              const SizedBox(height: 24),
-              Text(
-                'Your Vacancies (${items.length})',
-                style: Theme.of(context).textTheme.titleLarge,
-              ),
-              const SizedBox(height: 12),
-              if (items.isEmpty)
-                const Card(
-                  child: Padding(
-                    padding: EdgeInsets.all(28),
-                    child: Column(
-                      children: [
-                        Icon(Icons.work_outline, size: 48),
-                        SizedBox(height: 12),
-                        Text(
-                          'No vacancies yet',
-                          style: TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        SizedBox(height: 6),
-                        Text(
-                          'Post your first vacancy to start receiving applications.',
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
-                    ),
-                  ),
-                )
-              else
-                ...items.map(
-                  (job) => Card(
-                    child: ListTile(
-                      leading: const CircleAvatar(
-                        child: Icon(Icons.work_outline),
-                      ),
-                      title: Text(job.title),
-                      subtitle: Text(
-                        '${job.companyName} • ${job.location}',
-                      ),
-                      trailing: const Icon(Icons.chevron_right),
-                      onTap: () => context.push(
-                        RouteNames.vacancyDetailsPath(job.id),
-                      ),
-                    ),
-                  ),
+                const SizedBox(height: 24),
+                Text(
+                  'Your Vacancies (${items.length})',
+                  style: Theme.of(context).textTheme.titleLarge,
                 ),
-              const SizedBox(height: 80),
-            ],
-          ),
-        );
+                const SizedBox(height: 12),
+                if (items.isEmpty)
+                  const Card(
+                    child: Padding(
+                      padding: EdgeInsets.all(28),
+                      child: Column(
+                        children: [
+                          Icon(Icons.work_outline, size: 48),
+                          SizedBox(height: 12),
+                          Text(
+                            'No vacancies yet',
+                            style: TextStyle(fontWeight: FontWeight.bold),
+                          ),
+                          SizedBox(height: 6),
+                          Text(
+                            'Post your first vacancy to start receiving applications.',
+                            textAlign: TextAlign.center,
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                else
+                  ...items.map(
+                    (job) => Card(
+                      margin: const EdgeInsets.only(bottom: 12),
+                      child: ListTile(
+                        leading: const CircleAvatar(
+                          child: Icon(Icons.work_outline),
+                        ),
+                        title: Text(job.title),
+                        subtitle: Text(
+                          '${job.companyName} • ${job.location}',
+                        ),
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => context.push(
+                          RouteNames.vacancyDetailsPath(job.id),
+                        ),
+                      ),
+                    ),
+                  ),
+                const SizedBox(height: 80),
+              ],
+            ),
+          );
         },
       ),
     );

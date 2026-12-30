@@ -23,6 +23,9 @@ mixin _$Job {
   String get description;
   List<String> get requirements;
   String get employmentType;
+  String get experienceLevel;
+  String get workMode;
+  List<String> get skills;
   String? get salary;
   DateTime get postedAt;
   DateTime? get deadline;
@@ -58,6 +61,11 @@ mixin _$Job {
                 .equals(other.requirements, _this.requirements) &&
             (identical(other.employmentType, _this.employmentType) ||
                 other.employmentType == _this.employmentType) &&
+            (identical(other.experienceLevel, _this.experienceLevel) ||
+                other.experienceLevel == _this.experienceLevel) &&
+            (identical(other.workMode, _this.workMode) ||
+                other.workMode == _this.workMode) &&
+            const DeepCollectionEquality().equals(other.skills, _this.skills) &&
             (identical(other.salary, _this.salary) ||
                 other.salary == _this.salary) &&
             (identical(other.postedAt, _this.postedAt) ||
@@ -85,6 +93,9 @@ mixin _$Job {
         _this.description,
         const DeepCollectionEquality().hash(_this.requirements),
         _this.employmentType,
+        _this.experienceLevel,
+        _this.workMode,
+        const DeepCollectionEquality().hash(_this.skills),
         _this.salary,
         _this.postedAt,
         _this.deadline,
@@ -96,7 +107,7 @@ mixin _$Job {
   @override
   String toString() {
     final _this = this as Job;
-    return 'Job(id: ${_this.id}, title: ${_this.title}, companyName: ${_this.companyName}, companyLogo: ${_this.companyLogo}, location: ${_this.location}, description: ${_this.description}, requirements: ${_this.requirements}, employmentType: ${_this.employmentType}, salary: ${_this.salary}, postedAt: ${_this.postedAt}, deadline: ${_this.deadline}, employerId: ${_this.employerId}, latitude: ${_this.latitude}, longitude: ${_this.longitude})';
+    return 'Job(id: ${_this.id}, title: ${_this.title}, companyName: ${_this.companyName}, companyLogo: ${_this.companyLogo}, location: ${_this.location}, description: ${_this.description}, requirements: ${_this.requirements}, employmentType: ${_this.employmentType}, experienceLevel: ${_this.experienceLevel}, workMode: ${_this.workMode}, skills: ${_this.skills}, salary: ${_this.salary}, postedAt: ${_this.postedAt}, deadline: ${_this.deadline}, employerId: ${_this.employerId}, latitude: ${_this.latitude}, longitude: ${_this.longitude})';
   }
 }
 
@@ -113,6 +124,9 @@ abstract mixin class $JobCopyWith<$Res> {
       String description,
       List<String> requirements,
       String employmentType,
+      String experienceLevel,
+      String workMode,
+      List<String> skills,
       String? salary,
       DateTime postedAt,
       DateTime? deadline,
@@ -141,6 +155,9 @@ class _$JobCopyWithImpl<$Res> implements $JobCopyWith<$Res> {
     Object? description = null,
     Object? requirements = null,
     Object? employmentType = null,
+    Object? experienceLevel = null,
+    Object? workMode = null,
+    Object? skills = null,
     Object? salary = freezed,
     Object? postedAt = null,
     Object? deadline = freezed,
@@ -181,6 +198,18 @@ class _$JobCopyWithImpl<$Res> implements $JobCopyWith<$Res> {
           ? _self.employmentType
           : employmentType // ignore: cast_nullable_to_non_nullable
               as String,
+      experienceLevel: null == experienceLevel
+          ? _self.experienceLevel
+          : experienceLevel // ignore: cast_nullable_to_non_nullable
+              as String,
+      workMode: null == workMode
+          ? _self.workMode
+          : workMode // ignore: cast_nullable_to_non_nullable
+              as String,
+      skills: null == skills
+          ? _self.skills
+          : skills // ignore: cast_nullable_to_non_nullable
+              as List<String>,
       salary: freezed == salary
           ? _self.salary
           : salary // ignore: cast_nullable_to_non_nullable
@@ -311,6 +340,9 @@ extension JobPatterns on Job {
             String description,
             List<String> requirements,
             String employmentType,
+            String experienceLevel,
+            String workMode,
+            List<String> skills,
             String? salary,
             DateTime postedAt,
             DateTime? deadline,
@@ -332,6 +364,9 @@ extension JobPatterns on Job {
             _that.description,
             _that.requirements,
             _that.employmentType,
+            _that.experienceLevel,
+            _that.workMode,
+            _that.skills,
             _that.salary,
             _that.postedAt,
             _that.deadline,
@@ -367,6 +402,9 @@ extension JobPatterns on Job {
             String description,
             List<String> requirements,
             String employmentType,
+            String experienceLevel,
+            String workMode,
+            List<String> skills,
             String? salary,
             DateTime postedAt,
             DateTime? deadline,
@@ -387,6 +425,9 @@ extension JobPatterns on Job {
             _that.description,
             _that.requirements,
             _that.employmentType,
+            _that.experienceLevel,
+            _that.workMode,
+            _that.skills,
             _that.salary,
             _that.postedAt,
             _that.deadline,
@@ -421,6 +462,9 @@ extension JobPatterns on Job {
             String description,
             List<String> requirements,
             String employmentType,
+            String experienceLevel,
+            String workMode,
+            List<String> skills,
             String? salary,
             DateTime postedAt,
             DateTime? deadline,
@@ -441,6 +485,9 @@ extension JobPatterns on Job {
             _that.description,
             _that.requirements,
             _that.employmentType,
+            _that.experienceLevel,
+            _that.workMode,
+            _that.skills,
             _that.salary,
             _that.postedAt,
             _that.deadline,
@@ -465,13 +512,17 @@ class _Job implements Job {
       required this.description,
       required List<String> requirements,
       required this.employmentType,
+      this.experienceLevel = 'Entry-level',
+      this.workMode = 'On-site',
+      List<String> skills = const <String>[],
       this.salary,
       required this.postedAt,
       this.deadline,
       required this.employerId,
       this.latitude,
       this.longitude})
-      : _requirements = requirements;
+      : _requirements = requirements,
+        _skills = skills;
 
   @override
   final String id;
@@ -495,6 +546,21 @@ class _Job implements Job {
 
   @override
   final String employmentType;
+  @override
+  @JsonKey()
+  final String experienceLevel;
+  @override
+  @JsonKey()
+  final String workMode;
+  final List<String> _skills;
+  @override
+  @JsonKey()
+  List<String> get skills {
+    if (_skills is EqualUnmodifiableListView) return _skills;
+    // ignore: implicit_dynamic_type
+    return EqualUnmodifiableListView(_skills);
+  }
+
   @override
   final String? salary;
   @override
@@ -535,6 +601,11 @@ class _Job implements Job {
                 .equals(other.requirements, _requirements) &&
             (identical(other.employmentType, employmentType) ||
                 other.employmentType == employmentType) &&
+            (identical(other.experienceLevel, experienceLevel) ||
+                other.experienceLevel == experienceLevel) &&
+            (identical(other.workMode, workMode) ||
+                other.workMode == workMode) &&
+            const DeepCollectionEquality().equals(other.skills, _skills) &&
             (identical(other.salary, salary) || other.salary == salary) &&
             (identical(other.postedAt, postedAt) ||
                 other.postedAt == postedAt) &&
@@ -560,6 +631,9 @@ class _Job implements Job {
         description,
         const DeepCollectionEquality().hash(_requirements),
         employmentType,
+        experienceLevel,
+        workMode,
+        const DeepCollectionEquality().hash(_skills),
         salary,
         postedAt,
         deadline,
@@ -570,7 +644,7 @@ class _Job implements Job {
 
   @override
   String toString() {
-    return 'Job(id: $id, title: $title, companyName: $companyName, companyLogo: $companyLogo, location: $location, description: $description, requirements: $requirements, employmentType: $employmentType, salary: $salary, postedAt: $postedAt, deadline: $deadline, employerId: $employerId, latitude: $latitude, longitude: $longitude)';
+    return 'Job(id: $id, title: $title, companyName: $companyName, companyLogo: $companyLogo, location: $location, description: $description, requirements: $requirements, employmentType: $employmentType, experienceLevel: $experienceLevel, workMode: $workMode, skills: $skills, salary: $salary, postedAt: $postedAt, deadline: $deadline, employerId: $employerId, latitude: $latitude, longitude: $longitude)';
   }
 }
 
@@ -589,6 +663,9 @@ abstract mixin class _$JobCopyWith<$Res> implements $JobCopyWith<$Res> {
       String description,
       List<String> requirements,
       String employmentType,
+      String experienceLevel,
+      String workMode,
+      List<String> skills,
       String? salary,
       DateTime postedAt,
       DateTime? deadline,
@@ -617,6 +694,9 @@ class __$JobCopyWithImpl<$Res> implements _$JobCopyWith<$Res> {
     Object? description = null,
     Object? requirements = null,
     Object? employmentType = null,
+    Object? experienceLevel = null,
+    Object? workMode = null,
+    Object? skills = null,
     Object? salary = freezed,
     Object? postedAt = null,
     Object? deadline = freezed,
@@ -657,6 +737,18 @@ class __$JobCopyWithImpl<$Res> implements _$JobCopyWith<$Res> {
           ? _self.employmentType
           : employmentType // ignore: cast_nullable_to_non_nullable
               as String,
+      experienceLevel: null == experienceLevel
+          ? _self.experienceLevel
+          : experienceLevel // ignore: cast_nullable_to_non_nullable
+              as String,
+      workMode: null == workMode
+          ? _self.workMode
+          : workMode // ignore: cast_nullable_to_non_nullable
+              as String,
+      skills: null == skills
+          ? _self._skills
+          : skills // ignore: cast_nullable_to_non_nullable
+              as List<String>,
       salary: freezed == salary
           ? _self.salary
           : salary // ignore: cast_nullable_to_non_nullable

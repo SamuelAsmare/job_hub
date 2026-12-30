@@ -148,6 +148,7 @@ describe('Applications backend API', () => {
     const stored = mockDb.get('applications', 'job_1_seeker_1');
     assert.equal(stored.jobTitle, 'Flutter Developer');
     assert.equal(mockDb.get('notifications', 'application_job_1_seeker_1_submitted').userId, 'emp_1');
+    assert.equal(mockDb.get('notifications', 'application_job_1_seeker_1_submitted_seeker').userId, 'seeker_1');
   });
 
   it('returns 409 for duplicate applications', async () => {
@@ -168,6 +169,21 @@ describe('Applications backend API', () => {
     const closed = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
       .send({ jobId: 'closed', cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
     assert.equal(closed.status, 409);
+  });
+
+  it('rejects applications after the deadline and allows future deadlines', async () => {
+    const job = { title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' };
+    mockDb.seed('jobs', 'expired', { ...job, deadline: new Date(Date.now() - 60000).toISOString() });
+    mockDb.seed('jobs', 'future', { ...job, deadline: { toDate: () => new Date(Date.now() + 60000) } });
+    const payload = { cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' };
+    const expired = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
+      .send({ ...payload, jobId: 'expired' });
+    assert.equal(expired.status, 409);
+    assert.equal(expired.body.error.code, 'DEADLINE_PASSED');
+    assert.equal(mockDb.get('applications', 'expired_seeker_1'), null);
+    const future = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
+      .send({ ...payload, jobId: 'future' });
+    assert.equal(future.status, 201);
   });
 
   it('enforces roles and cross-user/cross-employer authorization', async () => {
