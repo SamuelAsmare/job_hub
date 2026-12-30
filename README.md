@@ -74,11 +74,11 @@ job_hub/
 
 | Welcome | Job Search | Job Details & AI Summary |
 | --- | --- | --- |
-| ![Welcome](docs/screenshots/welcome.png) | ![Job Search](docs/screenshots/job_search.png) | ![Job Details and AI Summary](docs/screenshots/job_details_ai.png) |
+| ![Welcome](docs/screenshots/welcome.jpg) | ![Job Search](docs/screenshots/job_search.jpg) | ![Job Details and AI Summary](docs/screenshots/job_details_ai.jpg) |
 
-| Apply for Job | Employer Dashboard | Notifications |
-| --- | --- | --- |
-| ![Apply for Job](docs/screenshots/apply_job.png) | ![Employer Dashboard](docs/screenshots/employer_dashboard.png) | ![Notifications](docs/screenshots/notifications.png) |
+| Apply for Job | Notifications |
+| --- | --- |
+| ![Apply for Job](docs/screenshots/apply_job.jpg) | ![Notifications](docs/screenshots/notifications.jpg) |
 
 ## TA setup and verification
 
