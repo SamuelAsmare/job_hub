@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart' hide Notification;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,20 @@ import 'package:job_hub/features/notifications/domain/repositories/notification_
 import 'package:job_hub/features/notifications/presentation/providers/notification_provider.dart';
 import 'package:job_hub/features/notifications/presentation/screens/notifications_screen.dart';
 import 'package:job_hub/core/theme/app_theme.dart';
+
+class _PendingNotificationRepository implements NotificationRepository {
+  final _completer = Completer<List<Notification>>();
+
+  @override
+  Future<List<Notification>> getNotifications(String userId) =>
+      _completer.future;
+
+  @override
+  Future<void> markAllAsRead(String userId) async {}
+
+  @override
+  Future<void> markAsRead(String userId, String notificationId) async {}
+}
 
 class FailingNotificationRepository implements NotificationRepository {
   @override
@@ -97,6 +113,15 @@ void main() {
         ),
       );
     }
+
+    testWidgets('renders loading state while notifications load',
+        (tester) async {
+      await tester.pumpWidget(
+        createWidgetUnderTest(_PendingNotificationRepository()),
+      );
+
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+    });
 
     testWidgets(
         'renders populated notifications with distinguishably styled unread items',
