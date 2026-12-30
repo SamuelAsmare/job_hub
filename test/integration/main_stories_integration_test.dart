@@ -428,7 +428,8 @@ void main() {
         ),
       );
       await tester.pumpAndSettle();
-      expect(find.textContaining('job_1'), findsWidgets);
+      expect(find.text('Senior Flutter Engineer'), findsOneWidget);
+      expect(find.text('Addis Tech'), findsOneWidget);
 
       await tester.pumpWidget(
         UncontrolledProviderScope(
