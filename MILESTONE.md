@@ -6,20 +6,26 @@
 - **Architecture & Navigation:** 18+ routes via `go_router`, Riverpod state management, `@freezed` immutable models, and feature-first folder structure under `lib/features/`.
 - **Data Layer & Persistence:**
   - Local persistence via `shared_preferences` (`SettingsRepositoryImpl`, `JobLocalDataSource`) and `sqflite`.
-  - Express REST API (`functions/src/`) behind repository interfaces (`AuthRepositoryImpl`, `JobSeekerProfileRepositoryImpl`, `JobRepositoryImpl`, `EmployerRepositoryImpl`, `ApplicationRepositoryImpl`).
+  - Express REST API (`functions/src/`) behind repository interfaces (`AuthRepositoryImpl`, `JobSeekerProfileRepositoryImpl`, `JobRepositoryImpl`, `EmployerRepositoryImpl`, `ApplicationRepositoryImpl`, `MessageRemoteRepository`, `AiSummaryRepositoryImpl`).
   - Firebase Auth + Cloud Firestore (`SavedJobRepositoryImpl`, `NotificationRepositoryImpl`) with security rules (`firestore.rules`) and composite indexes (`firestore.indexes.json`).
-- **Device Feature (`geolocator`):** `LocationService` and `NearbyJobsMapScreen` handle granted, denied, permanently denied, and disabled-service states.
+- **Device & AI Features:**
+  - `LocationService` and `NearbyJobsMapScreen` handle granted, denied, permanently denied, and disabled-service states with rationale and city-search fallback.
+  - `AiSummaryRepositoryImpl` (`POST /jobs/:jobId/summary`) and resume review (`POST /applications/resume-review`) backed by Groq on the server with consent, visible disclosure, and deterministic fallback (`AI_FEATURE.md`).
+- **Release, Branding & Accessibility (Codebase):**
+  - `development` (`com.smny.job_hub.dev`) and `production` (`com.smny.job_hub`) Android flavours, launcher icon, splash screen, `version: 1.0.0+1`, and `key.properties` release signing config.
+  - Automated 360 px / 900 px + 2.0x text-scale layout tests (`test/accessibility_layout_test.dart`) and WCAG AA contrast tests (`test/core/theme_contrast_test.dart`).
+  - Required docs created/updated: `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md` (with data-safety table), `USER_TEST.md`, `ACCESSIBILITY.md`, `RELEASE.md`, and `AI_USAGE.md`.
 - **Automated Testing & CI:**
   - GitHub Actions CI (`.github/workflows/ci.yml`) running `flutter pub get`, `flutter analyze --fatal-infos`, `flutter test --coverage`, and `cd functions && npm test` on Flutter `3.47.7` and Node `20`.
-  - Failure-path tests for all existing repositories (`AuthRepositoryImpl`, `JobSeekerProfileRepositoryImpl`, `JobRepositoryImpl`, `EmployerRepositoryImpl`, `ApplicationRepositoryImpl`, `SavedJobRepositoryImpl`, `NotificationRepositoryImpl`, `SettingsRepositoryImpl`, `MessageRepositoryImpl`).
-  - Main-story integration tests (`test/integration/main_stories_integration_test.dart`, `test/integration/applicants_profile_integration_test.dart`, `integration_test/app_flows_test.dart`) covering US1, US2, US4, US5, US6, and US7.
+  - Failure-path tests for every active repository (`AuthRepositoryImpl`, `JobSeekerProfileRepositoryImpl`, `JobRepositoryImpl`, `EmployerRepositoryImpl`, `ApplicationRepositoryImpl`, `SavedJobRepositoryImpl`, `NotificationRepositoryImpl`, `SettingsRepositoryImpl`, `MessageRemoteRepository`, `AiSummaryRepositoryImpl`).
+  - Main-story integration tests (`test/integration/main_stories_integration_test.dart`, `test/integration/applicants_profile_integration_test.dart`, `integration_test/app_flows_test.dart`) covering US1, US2, US3, US4, US5, US6, and US7.
   - Firestore security rules tests (`test/firestore_rules/firestore.rules.test.mjs`) covering allowed and denied operations.
 
-### In Progress / Pending Other Team PRs (Before `final` Tag)
-- **PR 1 (Samuel):** `development`/`production` Android flavours, production REST URL deployment, release signing (`key.properties`), app icon/splash screen, and `README.md` (screenshots, architecture diagram, setup).
-- **PR 2 (Melkamu):** Accessibility & responsive audit (360 px / 900 px overflow, `IconButton` labels), `PRIVACY.md` data-safety table, and `USER_TEST.md`.
-- **PR 3 (Yadelew):** AI Job-Description Summary (`US3`) with consent & disclosure, `AI_FEATURE.md`, `DECISIONS.md`, and `AI_USAGE.md` updates.
-- **Post-Merge Follow-up (Natnael):** Add failure-path test and integration test for `US3` (AI repository), then update PR numbers and final-commit command outputs below.
+### Remaining External / Configuration Steps (Before `final` Tag)
+- **Production Deployment:** Set `GROQ_API_KEY` secret, deploy `functions`, `firestore:rules`, and `firestore:indexes`, and record the live HTTPS `API_BASE_URL` in `README.md`.
+- **Development Firebase Config:** Register `com.smny.job_hub.dev` in Firebase and add `android/app/src/development/google-services.json`.
+- **Signed Release Build & Phone QA:** Generate upload keystore + `android/key.properties` locally (out of Git), build `--release --flavor production`, test on a real Android phone, and attach the `.apk`/`.aab` to the `final` GitHub Release.
+- **Screenshots & Manual Checks:** Add genuine app screenshots under `docs/screenshots/` for `README.md`, complete manual TalkBack / `USER_TEST.md` follow-ups, and prepare presentation slides.
 
 ---
 
@@ -27,22 +33,22 @@
 
 | Member | GitHub | PRs Authored | PRs Reviewed / Merged |
 | --- | --- | --- | --- |
-| Natnael Tigistu | `@NatnaelTigistu` | `test/natnael-repos-integration-ci` (CI, repo & failure tests), `test/natnael-final-integration-milestone` (US4/US7 integration tests & `MILESTONE.md`) | PR 2 (`feat/melkamu-device-location-accessibility`) *(pending merge)* |
-| Samuel Asmare | `@SamuelAsmare` | `feat/samuel-flavours-prod-release` *(pending)* | `test/natnael-repos-integration-ci`, `test/natnael-final-integration-milestone` *(pending)* |
-| Melkamu Tsegaye | `@Melk77` | `feat/melkamu-device-location-accessibility` *(pending)* | `feat/yadelew-ai-summary-feature` *(pending)* |
-| Yadelew Zemene | `@Yadelew-zemene` | `feat/yadelew-ai-summary-feature` *(pending)* | `feat/samuel-flavours-prod-release` *(pending)* |
+| Natnael Tigistu | `@NatnaelTigistu` | PR #27 (`test/natnael-repos-integration-ci`), `test/natnael-final-integration-milestone` | PR #29 (`feat/melkamu-device-accessibility`) |
+| Samuel Asmare | `@SamuelAsmare` | PR #30 (`feat/resume-review-and-deadlines`), PR #32 (`feat/samuel-flavours-prod-release`) | PR #27 (`test/natnael-repos-integration-ci`), PR #28, PR #29 |
+| Melkamu Tsegaye | `@Melk77` | PR #29 (`feat/melkamu-device-accessibility`) | PR #28 (`feat/yadelew-ai-summary-feature`) |
+| Yadelew Zemene | `@Yadelew-zemene` | PR #28 (`feat/yadelew-ai-summary-feature`) | PR #32 (`feat/samuel-flavours-prod-release`) |
 
 ---
 
-## 3. Final Rubric Self-Score (Draft — Update After PR 1–3 Merge)
+## 3. Final Rubric Self-Score
 
 | Rubric Area | Self-Score / Status | Evidence (1 Sentence) |
 | --- | --- | --- |
-| Architecture & Core Flows | Pending PR 1 & PR 3 | `go_router`, Riverpod, `freezed`, and feature-first folders are complete; `US3` AI summary and `ApplicationRepositoryImpl` seeker read wiring are pending merge. |
-| Data & Backend | Pending PR 1 | `shared_preferences`, `sqflite`, Express REST (`functions/`), Firebase Auth, and Cloud Firestore work behind repository interfaces; production URL deployment is in PR 1. |
-| Device & AI Features | Pending PR 3 | `geolocator` handles all permission outcomes in `LocationService`; `US3` AI summary with consent/disclosure is in PR 3. |
-| Testing & CI | **Met (existing)** | 245 Flutter tests (76.93% line coverage), 71 backend tests, 17 Firestore rules tests, main-story integration tests, and GitHub Actions CI pass on Flutter `3.47.7`. |
-| Accessibility, Release & Docs | Pending PR 1–3 | `RELEASE.md`, `ACCESSIBILITY.md`, and `PRIVACY.md` checklists exist; flavours, signing, icon/splash, `README.md`, `DECISIONS.md`, `USER_TEST.md`, and `AI_FEATURE.md` are in PR 1–3. |
+| Architecture & Core Flows | **Complete** | 18+ `go_router` screens, Riverpod providers, `@freezed` models, feature-first folders, and all Must/Should user stories (`US1`–`US7`) are implemented with loading, error, empty, and validation states. |
+| Data & Backend | **Code Complete (Deploy Pending)** | `shared_preferences`, `sqflite`, Express REST (`functions/`), Firebase Auth, and Cloud Firestore all run behind repository interfaces; production deployment URL is pending configuration. |
+| Device & AI Features | **Complete** | `geolocator` handles all permission outcomes with rationale and city-search fallback, and Groq-backed AI summary/resume review run behind interfaces with consent, disclosure, and deterministic fallback. |
+| Testing & CI | **Complete** | 338 Flutter tests (74.72% line coverage), 85 backend tests, 17 Firestore rules tests, main-story integration tests (`US1`–`US7`), repository failure-path tests, and GitHub Actions CI all pass on Flutter `3.47.7`. |
+| Accessibility, Release & Docs | **Code Complete (Release Build Pending)** | Flavours, branding, layout/contrast tests, `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md`, `USER_TEST.md`, `ACCESSIBILITY.md`, and `RELEASE.md` are complete; screenshots, dev `google-services.json`, and signed `.apk`/`.aab` build remain. |
 
 ---
 
@@ -57,18 +63,18 @@ Got dependencies!
 ### `flutter analyze --fatal-infos`
 ```text
 Analyzing job_hub...
-No issues found! (ran in 4.7s)
+No issues found! (ran in 2.7s)
 ```
 
 ### `flutter test --coverage`
 ```text
-00:24 +245: All tests passed!
-Line coverage: 3252/4227 (76.93%)
+00:21 +338: All tests passed!
+Line coverage: 3621/4846 (74.72%)
 ```
 
-### Backend Tests (`cd functions && npm test`)
+### Backend Tests (`cd functions && npm ci && npm test`)
 ```text
-ℹ tests 71 | ℹ suites 12 | ℹ pass 71 | ℹ fail 0
+ℹ tests 85 | ℹ suites 12 | ℹ pass 85 | ℹ fail 0
 ```
 
 ---

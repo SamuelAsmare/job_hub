@@ -14,9 +14,13 @@ import 'package:job_hub/features/authentication/presentation/providers/auth_prov
 import 'package:job_hub/features/employer/domain/models/employer_profile.dart';
 import 'package:job_hub/features/employer/domain/repositories/employer_repository.dart';
 import 'package:job_hub/features/employer/presentation/providers/employer_provider.dart';
+import 'package:job_hub/features/jobs/domain/models/ai_job_summary.dart';
 import 'package:job_hub/features/jobs/domain/models/job.dart';
+import 'package:job_hub/features/jobs/domain/repositories/ai_summary_repository.dart';
 import 'package:job_hub/features/jobs/domain/repositories/job_repository.dart';
+import 'package:job_hub/features/jobs/presentation/providers/ai_summary_provider.dart';
 import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
+import 'package:job_hub/features/jobs/presentation/screens/job_details_screen.dart';
 import 'package:job_hub/features/notifications/data/repositories/notification_repository_impl.dart';
 import 'package:job_hub/features/notifications/presentation/providers/notification_provider.dart';
 import 'package:job_hub/features/notifications/presentation/screens/notifications_screen.dart';
@@ -183,6 +187,23 @@ class _FakeApplicationRepository implements ApplicationRepository {
   @override
   Future<bool> hasAlreadyApplied(String jobId, String applicantId) async =>
       submitted.any((a) => a.jobId == jobId && a.applicantId == applicantId);
+}
+
+class _FakeAiSummaryRepository implements AiSummaryRepository {
+  @override
+  Future<AiJobSummary> summarize({
+    required String jobId,
+    required String title,
+    required String description,
+    required List<String> requirements,
+  }) async {
+    return const AiJobSummary(
+      overview: 'Build mobile apps with Flutter and Riverpod.',
+      keyRequirements: ['3+ years Flutter experience'],
+      skills: ['Dart', 'Flutter', 'Riverpod'],
+      usedFallback: false,
+    );
+  }
 }
 
 void main() {
@@ -417,6 +438,41 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('Application Shortlisted'), findsOneWidget);
+    });
+
+    testWidgets('US3: Job Details generates AI summary after user consent',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            jobRepositoryProvider.overrideWithValue(
+              _FakeJobRepository([sampleJob]),
+            ),
+            aiSummaryRepositoryProvider
+                .overrideWithValue(_FakeAiSummaryRepository()),
+            savedJobRepositoryProvider.overrideWithValue(
+              SavedJobRepositoryImpl(firestore: FakeFirebaseFirestore()),
+            ),
+          ],
+          child: MaterialApp(
+            home: JobDetailsScreen(jobId: sampleJob.id),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final generateBtn = find.text('Generate');
+      await tester.ensureVisible(generateBtn);
+      await tester.tap(generateBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Build mobile apps with Flutter and Riverpod.'),
+        findsOneWidget,
+      );
     });
   });
 }
