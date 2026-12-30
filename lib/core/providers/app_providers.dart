@@ -53,13 +53,19 @@ class AppSessionState {
   int get hashCode => Object.hash(userId, role, isAuthenticated);
 }
 
+/// Optional initial session injected at startup when Firebase Auth already
+/// has a persisted user.
+final initialAppSessionProvider = Provider<AppSessionState>(
+  (ref) => const AppSessionState(),
+);
+
 /// Manages global authentication and active role state across the app.
 ///
 /// In Milestone 1 this uses sample session state; in Milestone 2 the auth
 /// repository / Firebase listener can update this notifier directly.
 class AppSessionNotifier extends Notifier<AppSessionState> {
   @override
-  AppSessionState build() => const AppSessionState(); // start as guest → Welcome screen
+  AppSessionState build() => ref.read(initialAppSessionProvider);
 
   /// Signs in a user with the given [userId] and [role].
   void signIn({
