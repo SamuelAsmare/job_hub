@@ -72,7 +72,13 @@ job_hub/
 
 ## Screenshots
 
-There are no captured application screenshots in the repository yet. The images in `assets/images/` are onboarding/auth illustrations, not screenshots. Add genuine screen captures under `docs/screenshots/` and link them here when available.
+| Welcome | Job Search | Job Details & AI Summary |
+| --- | --- | --- |
+| ![Welcome](docs/screenshots/welcome.png) | ![Job Search](docs/screenshots/job_search.png) | ![Job Details and AI Summary](docs/screenshots/job_details_ai.png) |
+
+| Apply for Job | Employer Dashboard | Notifications |
+| --- | --- | --- |
+| ![Apply for Job](docs/screenshots/apply_job.png) | ![Employer Dashboard](docs/screenshots/employer_dashboard.png) | ![Notifications](docs/screenshots/notifications.png) |
 
 ## TA setup and verification
 

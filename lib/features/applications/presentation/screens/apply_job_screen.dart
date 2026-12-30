@@ -260,6 +260,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
                   title: Text(_selectedCv!.name),
                   subtitle: const Text('Selected CV'),
                   trailing: IconButton(
+                    tooltip: 'Remove selected CV',
                     onPressed: _isSubmitting
                         ? null
                         : () {
@@ -277,6 +278,7 @@ class _ApplyJobScreenState extends ConsumerState<ApplyJobScreen> {
                   title: Text(_fileNameFromPath(savedCvUrl)),
                   subtitle: const Text('Saved CV from My CV'),
                   trailing: IconButton(
+                    tooltip: 'Remove saved CV',
                     onPressed: _isSubmitting
                         ? null
                         : () {

@@ -40,7 +40,7 @@ This checklist separates completed implementation from verification outcomes, bl
 - [ ] Register a development Android app in Firebase with package name `com.smny.job_hub.dev` and place its downloaded file at `android/app/src/development/google-services.json` (do not reuse the production file).
 - [ ] Supply the real deployed production API base URL via `--dart-define=API_BASE_URL=...`.
 - [ ] Set `GROQ_API_KEY` (and optional `GROQ_MODEL`, defaulting to `openai/gpt-oss-20b`) in local `functions/.env` for local testing of AI summary and resume review.
-- [ ] Add genuine app screenshots under `docs/screenshots/` and link them in `README.md`.
+- [x] Genuine app screenshots added under `docs/screenshots/` and linked in `README.md`.
 - [ ] Run development and production debug APK builds once Gradle 9.3.1 finishes downloading.
 
 ## Production deployment requirements
