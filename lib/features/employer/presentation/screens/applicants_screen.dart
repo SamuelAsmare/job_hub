@@ -31,8 +31,16 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
   Object? _error;
   List<Application> _applications = const [];
   final Map<String, String> _applicantNames = {};
+  String? _downloadingApplicationId;
 
-  Future<void> _downloadCv(Application application) async {
+  Future<void> _downloadCv(
+    Application application, {
+    VoidCallback? onStateChanged,
+  }) async {
+    if (_downloadingApplicationId == application.id) return;
+    setState(() => _downloadingApplicationId = application.id);
+    onStateChanged?.call();
+
     try {
       final source = ApplicationRemoteDataSource(ref.read(apiClientProvider));
       final bytes = await source.downloadCv(application.id);
@@ -60,6 +68,15 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('Could not download this CV: $error')),
       );
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (_downloadingApplicationId == application.id) {
+            _downloadingApplicationId = null;
+          }
+        });
+        onStateChanged?.call();
+      }
     }
   }
 
@@ -257,7 +274,12 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                             onTap: () {
                               showDialog<void>(
                                 context: context,
-                                builder: (dialogContext) => AlertDialog(
+                                builder: (dialogContext) => StatefulBuilder(
+                                  builder: (dialogContext, setDialogState) {
+                                    final isDownloading =
+                                        _downloadingApplicationId ==
+                                            application.id;
+                                    return AlertDialog(
                                   title: Text(applicantName),
                                   content: SingleChildScrollView(
                                     child: Column(
@@ -286,9 +308,30 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                   ),
                                   actions: [
                                     TextButton.icon(
-                                      onPressed: () => _downloadCv(application),
-                                      icon: const Icon(Icons.download),
-                                      label: const Text('Download CV'),
+                                      onPressed: isDownloading
+                                          ? null
+                                          : () => _downloadCv(
+                                                application,
+                                                onStateChanged: () {
+                                                  if (dialogContext.mounted) {
+                                                    setDialogState(() {});
+                                                  }
+                                                },
+                                              ),
+                                      icon: isDownloading
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(Icons.download),
+                                      label: Text(
+                                        isDownloading
+                                            ? 'Downloading...'
+                                            : 'Download CV',
+                                      ),
                                     ),
                                     TextButton(
                                       onPressed: () =>
@@ -348,6 +391,8 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                       child: const Text('Accept'),
                                     ),
                                   ],
+                                );
+                                  },
                                 ),
                               );
                             },

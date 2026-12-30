@@ -55,6 +55,7 @@ function createApplicationsController(service = applicationsService) {
           req.params.applicationId,
         );
         res.setHeader('Content-Type', result.contentType);
+        res.setHeader('X-Content-Type-Options', 'nosniff');
         res.setHeader('Cache-Control', 'private, no-store');
         res.attachment(result.fileName);
         const stream = result.file.createReadStream();

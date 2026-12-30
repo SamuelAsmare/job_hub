@@ -20,21 +20,13 @@ function createAuthMiddleware({ tokenVerifier, userStore }) {
       authorization.match(/^Bearer\s+([^\s]+)$/i);
 
     if (!match) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.warn(`[auth] Missing bearer token for ${req.method} ${req.path}`);
-      }
       return unauthorized(res);
     }
 
     let decodedToken;
     try {
       decodedToken = await tokenVerifier.verifyIdToken(match[1]);
-    } catch (error) {
-      if (process.env.NODE_ENV !== 'production') {
-        console.warn(
-          `[auth] Firebase token verification failed (${error?.code || error?.name || 'unknown'}): ${error?.message || 'unknown error'}; auth emulator=${process.env.FIREBASE_AUTH_EMULATOR_HOST || 'unset'}; token segments=${match[1].split('.').length}`,
-        );
-      }
+    } catch {
       return unauthorized(res);
     }
 

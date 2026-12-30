@@ -42,6 +42,20 @@ function createApplicationsService({
   }
 
   async function createApplication(uid, payload) {
+    const expectedPrefix = `cvs/${uid}/`;
+    if (
+      typeof payload.cvReference !== 'string' ||
+      !payload.cvReference.startsWith(expectedPrefix) ||
+      payload.cvReference.length <= expectedPrefix.length ||
+      payload.cvReference.includes('..')
+    ) {
+      throw new HttpError(
+        422,
+        'VALIDATION_ERROR',
+        'cvReference must reference an uploaded CV for the applicant.',
+      );
+    }
+
     const jobRef = firestore.collection('jobs').doc(payload.jobId);
     const jobDoc = await jobRef.get();
     if (!jobDoc.exists) {
