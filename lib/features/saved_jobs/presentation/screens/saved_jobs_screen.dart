@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/router/route_names.dart';
+import '../../../jobs/presentation/providers/job_provider.dart';
 import '../providers/saved_job_provider.dart';
 import '../widgets/saved_job_card.dart';
 
@@ -64,10 +65,14 @@ class SavedJobsScreen extends ConsumerWidget {
                             const SizedBox(height: 14),
                         itemBuilder: (context, index) {
                           final savedJob = savedJobs[index];
+                          final job =
+                              ref.watch(jobByIdProvider(savedJob.jobId)).value;
 
                           return SavedJobCard(
                             key: ValueKey(savedJob.id),
                             savedJob: savedJob,
+                            job: job,
+                            onTap: () => context.push('/jobs/${savedJob.jobId}'),
                             onRemove: () async {
                               await ref
                                   .read(savedJobsProvider.notifier)

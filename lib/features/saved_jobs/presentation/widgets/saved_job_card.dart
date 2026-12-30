@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../jobs/domain/models/job.dart';
 import '../../domain/models/saved_job.dart';
 
 class SavedJobCard extends StatelessWidget {
@@ -6,10 +7,12 @@ class SavedJobCard extends StatelessWidget {
     super.key,
     required this.savedJob,
     required this.onRemove,
+    this.job,
     this.onTap,
   });
 
   final SavedJob savedJob;
+  final Job? job;
   final VoidCallback onRemove;
   final VoidCallback? onTap;
 
@@ -42,26 +45,42 @@ class SavedJobCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Container(
-                      width: 44,
-                      height: 44,
-                      decoration: BoxDecoration(
-                        color: colors.primaryContainer,
-                        borderRadius: BorderRadius.circular(12),
+                    if (job != null)
+                      CircleAvatar(
+                        radius: 22,
+                        backgroundColor: colors.primaryContainer,
+                        child: Text(
+                          job!.companyName.isNotEmpty
+                              ? job!.companyName[0].toUpperCase()
+                              : '?',
+                          style: TextStyle(
+                            color: colors.onPrimaryContainer,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 16,
+                          ),
+                        ),
+                      )
+                    else
+                      Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: colors.primaryContainer,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(
+                          Icons.work_outline_rounded,
+                          color: colors.onPrimaryContainer,
+                          size: 22,
+                        ),
                       ),
-                      child: Icon(
-                        Icons.work_outline_rounded,
-                        color: colors.onPrimaryContainer,
-                        size: 22,
-                      ),
-                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Job Reference #${savedJob.jobId}',
+                            job?.title ?? 'Job Reference #${savedJob.jobId}',
                             style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.bold,
@@ -71,7 +90,7 @@ class SavedJobCard extends StatelessWidget {
                           ),
                           const SizedBox(height: 4),
                           Text(
-                            'Saved Position',
+                            job?.companyName ?? 'Saved Position',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w500,
@@ -93,22 +112,53 @@ class SavedJobCard extends StatelessWidget {
                   ],
                 ),
                 const SizedBox(height: 14),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
-                  children: [
-                    _buildPill(
-                      context,
-                      icon: Icons.tag_rounded,
-                      label: savedJob.jobId,
-                    ),
-                    _buildPill(
-                      context,
-                      icon: Icons.bookmark_added_outlined,
-                      label: 'Bookmarked',
+                if (job != null) ...[
+                  Row(
+                    children: [
+                      const Icon(Icons.location_on_outlined, size: 16),
+                      const SizedBox(width: 4),
+                      Expanded(
+                        child: Text(
+                          job!.location,
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      const Icon(Icons.work_outline, size: 16),
+                      const SizedBox(width: 4),
+                      Text(
+                        job!.employmentType,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+                  if (job!.salary != null) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      job!.salary!,
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            color: colors.primary,
+                            fontWeight: FontWeight.bold,
+                          ),
                     ),
                   ],
-                ),
+                ] else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      _buildPill(
+                        context,
+                        icon: Icons.tag_rounded,
+                        label: savedJob.jobId,
+                      ),
+                      _buildPill(
+                        context,
+                        icon: Icons.bookmark_added_outlined,
+                        label: 'Bookmarked',
+                      ),
+                    ],
+                  ),
                 const SizedBox(height: 14),
                 Divider(height: 1, color: colors.outlineVariant),
                 const SizedBox(height: 12),
@@ -116,21 +166,33 @@ class SavedJobCard extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Text(
-                      'ID: ${savedJob.id}',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: colors.onSurfaceVariant,
-                      ),
-                    ),
-                    Text(
                       'Saved ${_formatDate(savedJob.savedAt)}',
                       style: TextStyle(
-                        fontSize: 11,
+                        fontSize: 12,
                         color: colors.onSurfaceVariant,
                         fontWeight: FontWeight.w500,
                       ),
                     ),
+                    if (onTap != null)
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'View details',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: colors.primary,
+                            ),
+                          ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            Icons.chevron_right,
+                            size: 16,
+                            color: colors.primary,
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ],
