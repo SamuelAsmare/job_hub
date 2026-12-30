@@ -113,7 +113,7 @@ The existing production Android Firebase registration is for project `jobhub-smn
 android/app/src/production/google-services.json
 ```
 
-No development Firebase registration was available. To use a separate development Firebase project, register an Android app with package name `com.smny.job_hub.dev`, download its `google-services.json`, and put it at:
+The development Android Firebase registration for package `com.smny.job_hub.dev` is stored at:
 
 ```text
 android/app/src/development/google-services.json

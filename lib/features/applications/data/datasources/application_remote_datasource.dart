@@ -31,10 +31,34 @@ class ApplicationRemoteDataSource {
     }
   }
 
-  Future<List<int>> downloadCv(String applicationId) {
-    return _apiClient.getBytes(
+  Future<List<int>> downloadCv(String applicationId) async {
+    final response = await _apiClient.get<Map<String, dynamic>>(
       'applications/${Uri.encodeComponent(applicationId)}/cv',
+      decode: (json) => Map<String, dynamic>.from(json as Map),
     );
+    final signedUrl = response.data['signedUrl'];
+    if (signedUrl is! String || signedUrl.trim().isEmpty) {
+      throw const FormatException('CV download URL is missing.');
+    }
+    return _apiClient.getExternalBytes(signedUrl.trim());
+  }
+
+  Future<Application> updateApplicationCv(
+    String applicationId, {
+    required String cvReference,
+    required String cvFileName,
+  }) async {
+    final response = await _apiClient.patch<Application>(
+      'applications/${Uri.encodeComponent(applicationId)}/cv',
+      body: {
+        'cvReference': cvReference,
+        'cvFileName': cvFileName,
+      },
+      decode: (json) => ApplicationMapper.fromJson(
+        Map<String, dynamic>.from(json as Map),
+      ),
+    );
+    return response.data;
   }
 
   Future<List<Application>> getApplicationsByJob(String jobId) async {

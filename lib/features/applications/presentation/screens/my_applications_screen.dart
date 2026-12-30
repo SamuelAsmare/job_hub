@@ -1,10 +1,21 @@
+import 'dart:io';
+
+import 'package:file_picker/file_picker.dart';
+import 'package:job_hub/core/errors/api_exception.dart';
+import 'package:job_hub/core/providers/api_client_provider.dart';
 import 'package:job_hub/core/widgets/data_load_error.dart';
 import 'package:job_hub/core/widgets/scrollable_center.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import '../../../../core/router/route_names.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../profile/data/datasources/cv_storage_data_source.dart';
+import '../../../profile/presentation/providers/profile_provider.dart';
+import '../../data/datasources/application_remote_datasource.dart';
 import '../../domain/models/application.dart';
 import '../providers/application_provider.dart';
 
@@ -95,14 +106,117 @@ class MyApplicationsScreen extends ConsumerWidget {
   }
 }
 
-class _ApplicationCard extends StatelessWidget {
+class _ApplicationCard extends ConsumerStatefulWidget {
   const _ApplicationCard({required this.application});
 
   final Application application;
 
   @override
+  ConsumerState<_ApplicationCard> createState() => _ApplicationCardState();
+}
+
+class _ApplicationCardState extends ConsumerState<_ApplicationCard> {
+  bool _isWorking = false;
+
+  Future<void> _viewCv() async {
+    if (_isWorking) return;
+    setState(() => _isWorking = true);
+    try {
+      final source = ApplicationRemoteDataSource(ref.read(apiClientProvider));
+      final bytes = await source.downloadCv(widget.application.id);
+      if (bytes.isEmpty) {
+        throw const FormatException('The downloaded CV is empty.');
+      }
+
+      final tempDirectory = await getTemporaryDirectory();
+      final safeId =
+          widget.application.id.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final safeName = widget.application.cvFileName
+          .replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final file = File(p.join(tempDirectory.path, '${safeId}_$safeName'));
+      await file.writeAsBytes(bytes, flush: true);
+
+      final result = await OpenFilex.open(file.path);
+      if (result.type != ResultType.done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content:
+                Text('Could not open the downloaded CV: ${result.message}'),
+          ),
+        );
+      }
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      final message = (error.code == 'CV_UNAVAILABLE' ||
+              error.type == ApiErrorType.notFound)
+          ? 'CV unavailable, please upload again'
+          : error.message;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(message)),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not open this CV: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isWorking = false);
+    }
+  }
+
+  Future<void> _reuploadCv() async {
+    if (_isWorking) return;
+    try {
+      final files = await FilePicker.pickFiles(
+        type: FileType.custom,
+        allowedExtensions: ['pdf', 'docx'],
+      );
+      if (files.isEmpty) return;
+
+      final file = files.first;
+      setState(() => _isWorking = true);
+      final cvReference =
+          await ref.read(cvStorageDataSourceProvider).upload(file);
+      await ApplicationRemoteDataSource(ref.read(apiClientProvider))
+          .updateApplicationCv(
+        widget.application.id,
+        cvReference: cvReference,
+        cvFileName: file.name,
+      );
+      ref.invalidate(
+          applicationsByApplicantProvider(widget.application.applicantId));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Updated CV: ${file.name}')),
+      );
+    } on FormatException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CV upload failed: ${error.message}')),
+      );
+    } on ApiException catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CV upload failed: ${error.message}')),
+      );
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('CV upload failed: $error')),
+      );
+    } finally {
+      if (mounted) setState(() => _isWorking = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final application = widget.application;
     final theme = Theme.of(context);
+    final hasValidCv = CvStorageDataSource.isValidStorageReference(
+      application.cvReference,
+      application.applicantId,
+    );
 
     return Card(
       child: Padding(
@@ -156,10 +270,19 @@ class _ApplicationCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    application.cvFileName,
+                    hasValidCv
+                        ? application.cvFileName
+                        : 'CV unavailable, please upload again',
                     overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodySmall,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: hasValidCv ? null : theme.colorScheme.error,
+                    ),
                   ),
+                ),
+                TextButton(
+                  onPressed:
+                      _isWorking ? null : (hasValidCv ? _viewCv : _reuploadCv),
+                  child: Text(hasValidCv ? 'View CV' : 'Re-upload CV'),
                 ),
               ],
             ),

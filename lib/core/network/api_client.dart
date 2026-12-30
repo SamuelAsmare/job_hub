@@ -138,6 +138,115 @@ class ApiClient {
     }
   }
 
+  Future<Uint8List> getExternalBytes(String url) async {
+    final uri = Uri.tryParse(url);
+    if (uri == null || (uri.scheme != 'http' && uri.scheme != 'https')) {
+      throw const FormatException('Invalid download URL.');
+    }
+    final request = http.Request('GET', uri);
+    request.headers['Accept'] = 'application/octet-stream';
+
+    try {
+      final streamedResponse =
+          await _httpClient.send(request).timeout(_timeout);
+      final response =
+          await http.Response.fromStream(streamedResponse).timeout(_timeout);
+      if (response.statusCode < 200 || response.statusCode >= 300) {
+        throw _httpException(response.statusCode, null);
+      }
+      return response.bodyBytes;
+    } on TimeoutException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message: 'The request timed out. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on SocketException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The download failed unexpectedly.',
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+  }
+
+  Future<ApiResponse<T>> postBytes<T>(
+    String path, {
+    required Uint8List bytes,
+    required String contentType,
+    Map<String, String>? headers,
+    bool requiresAuth = true,
+    ApiDecoder<T>? decode,
+  }) async {
+    final request = http.Request('POST', _buildUri(path, null));
+    request.headers['Accept'] = 'application/json';
+    request.headers.addAll(headers ?? const {});
+    request.headers['Content-Type'] = contentType;
+    request.bodyBytes = bytes;
+
+    if (requiresAuth) {
+      final token = await _getIdToken();
+      request.headers.removeWhere(
+        (name, value) => name.toLowerCase() == 'authorization',
+      );
+      request.headers['Authorization'] = 'Bearer $token';
+    }
+
+    final http.Response response;
+    try {
+      final streamedResponse =
+          await _httpClient.send(request).timeout(_timeout);
+      response =
+          await http.Response.fromStream(streamedResponse).timeout(_timeout);
+    } on TimeoutException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message: 'The request timed out. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on SocketException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on http.ClientException {
+      throw const ApiException(
+        type: ApiErrorType.network,
+        message:
+            'Unable to reach the server. Check your connection and try again.',
+        code: 'NETWORK_ERROR',
+      );
+    } on ApiException {
+      rethrow;
+    } catch (_) {
+      throw const ApiException(
+        type: ApiErrorType.unknown,
+        message: 'The upload failed unexpectedly.',
+        code: 'UNKNOWN_ERROR',
+      );
+    }
+
+    return _parseResponse<T>(response, decode);
+  }
+
   Future<ApiResponse<T>> post<T>(
     String path, {
     Object? body,

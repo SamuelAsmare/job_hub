@@ -59,4 +59,27 @@ void main() {
     expect(find.text('Replace CV'), findsOneWidget);
     expect(find.text('Automatically attached when applying'), findsOneWidget);
   });
+
+  testWidgets('MyCvScreen shows unavailable message for legacy local path',
+      (tester) async {
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          currentUserProvider.overrideWithValue(seeker),
+          profileProvider.overrideWith(
+            (ref) async => const JobSeekerProfile(
+              userId: 'seeker_1',
+              bio: 'Flutter engineer',
+              cvUrl: '/data/data/com.smny.job_hub/cache/file_picker/old.pdf',
+            ),
+          ),
+        ],
+        child: const MaterialApp(home: MyCvScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('CV unavailable, please upload again'), findsOneWidget);
+    expect(find.text('Upload CV'), findsOneWidget);
+  });
 }

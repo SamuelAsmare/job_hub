@@ -6,7 +6,7 @@ import 'package:http/testing.dart';
 import 'package:job_hub/features/jobs/data/repositories/ai_summary_repository_impl.dart';
 
 void main() {
-  test('sends job text with Firebase token and parses summary', () async {
+  test('sends Firebase token without client-supplied job text and parses summary', () async {
     http.Request? captured;
     final repository = AiSummaryRepositoryImpl(
       baseUrl: 'https://api.example.test',
@@ -36,7 +36,7 @@ void main() {
 
     expect(captured!.url.path, '/jobs/job%201/summary');
     expect(captured!.headers['authorization'], 'Bearer firebase-token');
-    expect(jsonDecode(captured!.body)['job']['title'], 'Engineer');
+    expect(captured!.body, isEmpty);
     expect(result.overview, 'Build apps.');
     expect(result.usedFallback, isFalse);
   });

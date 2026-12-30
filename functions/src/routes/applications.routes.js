@@ -13,6 +13,12 @@ function createApplicationsRouter({
 
   router.post('/resume-review', authenticate, roleMiddleware('jobSeeker'), resumeReviewController.review);
   router.post(
+    '/cv',
+    authenticate,
+    roleMiddleware('jobSeeker'),
+    controller.uploadCv,
+  );
+  router.post(
     '/',
     authenticate,
     roleMiddleware('jobSeeker'),
@@ -33,8 +39,13 @@ function createApplicationsRouter({
   router.get(
     '/:applicationId/cv',
     authenticate,
-    roleMiddleware('employer'),
-    controller.downloadCv,
+    controller.getCvUrl,
+  );
+  router.patch(
+    '/:applicationId/cv',
+    authenticate,
+    roleMiddleware('jobSeeker'),
+    controller.updateCv,
   );
   router.get('/:applicationId', authenticate, controller.getById);
   router.patch(

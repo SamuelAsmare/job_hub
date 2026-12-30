@@ -16,7 +16,7 @@ final profileRemoteDataSourceProvider =
 });
 
 final cvStorageDataSourceProvider = Provider<CvStorageDataSource>((ref) {
-  return CvStorageDataSource();
+  return CvStorageDataSource(apiClient: ref.watch(apiClientProvider));
 });
 
 final jobSeekerProfileRepositoryProvider =

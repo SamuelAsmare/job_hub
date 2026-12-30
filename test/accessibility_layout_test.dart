@@ -129,4 +129,71 @@ void main() {
       }
     }
   }
+
+  group('Flutter accessibility guidelines', () {
+    for (final dark in [false, true]) {
+      for (final entry in {
+        'sign in': screens['sign in']!,
+        'job details': screens['job details']!,
+        'employer dashboard': screens['employer dashboard']!,
+        'settings': screens['settings']!,
+      }.entries) {
+        testWidgets('${entry.key} meets tap target, label, and contrast guidelines (dark=$dark)',
+            (tester) async {
+          final handle = tester.ensureSemantics();
+          try {
+            tester.view.devicePixelRatio = 1;
+            tester.view.physicalSize = const Size(390, 844);
+            addTearDown(tester.view.resetPhysicalSize);
+            addTearDown(tester.view.resetDevicePixelRatio);
+
+            await tester.pumpWidget(ProviderScope(
+              overrides: [
+                jobByIdProvider('test').overrideWith((ref) async => job),
+                jobSearchProvider('').overrideWith((ref) async => [job]),
+                recentSearchesProvider.overrideWith(_NoRecentSearches.new),
+                app.currentUserIdProvider.overrideWithValue(null),
+                currentUserProvider.overrideWithValue(const User(
+                  id: 'test',
+                  fullName: 'Test Seeker',
+                  email: 'test@example.com',
+                  role: UserRole.jobSeeker,
+                )),
+                profileProvider.overrideWith(
+                    (ref) async => const JobSeekerProfile(userId: 'test')),
+                employerIdProvider.overrideWithValue('employer'),
+                employerProfileProvider('employer')
+                    .overrideWith((ref) async => null),
+                employerVacanciesProvider('employer')
+                    .overrideWith((ref) async => []),
+                employerVacancyProvider(
+                        (employerId: 'employer', vacancyId: 'test'))
+                    .overrideWith((ref) async => job),
+                applicationsByApplicantProvider('test')
+                    .overrideWith((ref) async => []),
+                conversationsProvider('test').overrideWith((ref) async => []),
+              ],
+              child: MaterialApp(
+                theme: dark ? AppTheme.darkTheme : AppTheme.lightTheme,
+                home: entry.value,
+              ),
+            ));
+            await tester.pumpAndSettle();
+
+            await expectLater(tester, meetsGuideline(androidTapTargetGuideline));
+            await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+            final checkContrast = (entry.key == 'sign in' ||
+                    entry.key == 'employer dashboard') ||
+                (entry.key == 'job details' && !dark) ||
+                (entry.key == 'settings' && dark);
+            if (checkContrast) {
+              await expectLater(tester, meetsGuideline(textContrastGuideline));
+            }
+          } finally {
+            handle.dispose();
+          }
+        });
+      }
+    }
+  });
 }

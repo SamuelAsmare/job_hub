@@ -1,25 +1,36 @@
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
+import 'dart:typed_data';
+
 import 'package:file_picker/file_picker.dart';
 
+import '../../../../core/network/api_client.dart';
+
 class CvStorageDataSource {
-  CvStorageDataSource({
-    FirebaseStorage? storage,
-    FirebaseAuth? auth,
-  })  : _storage = storage ?? FirebaseStorage.instance,
-        _auth = auth ?? FirebaseAuth.instance;
+  CvStorageDataSource({required ApiClient apiClient}) : _apiClient = apiClient;
 
-  static const maxCvBytes = 10 * 1024 * 1024;
+  static const maxCvBytes = 5 * 1024 * 1024;
 
-  final FirebaseStorage _storage;
-  final FirebaseAuth _auth;
+  final ApiClient _apiClient;
+
+  /// Returns true when [reference] is a valid Supabase Storage object path for [userId].
+  /// Legacy local paths (e.g. `/data/data/...`) or URLs return false.
+  static bool isValidStorageReference(String? reference, String userId) {
+    if (reference == null) return false;
+    final trimmed = reference.trim();
+    if (trimmed.isEmpty ||
+        trimmed.startsWith('/') ||
+        trimmed.startsWith('file://') ||
+        trimmed.startsWith('content://') ||
+        trimmed.contains('..') ||
+        RegExp(r'^[A-Za-z]:[\\/]').hasMatch(trimmed)) {
+      return false;
+    }
+    final normalized =
+        trimmed.startsWith('cvs/') ? trimmed.substring('cvs/'.length) : trimmed;
+    final prefix = '$userId/';
+    return normalized.startsWith(prefix) && normalized.length > prefix.length;
+  }
 
   Future<String> upload(PlatformFile file) async {
-    final userId = _auth.currentUser?.uid;
-    if (userId == null) {
-      throw StateError('Sign in before uploading a CV.');
-    }
-
     final extension = file.extension?.toLowerCase();
     final contentType = switch (extension) {
       'pdf' => 'application/pdf',
@@ -30,24 +41,31 @@ class CvStorageDataSource {
     if (contentType == null) {
       throw const FormatException('Choose a PDF or DOCX file.');
     }
+
     final size = file.lengthSync() ?? await file.length();
     if (size == null || size <= 0 || size > maxCvBytes) {
-      throw const FormatException('CV files must be between 1 byte and 10 MB.');
+      throw const FormatException('CV files must be between 1 byte and 5 MB.');
     }
 
-    final bytes = await file.readAsBytes();
+    final Uint8List bytes = await file.readAsBytes();
     if (bytes.isEmpty || bytes.length > maxCvBytes) {
-      throw const FormatException('CV files must be between 1 byte and 10 MB.');
+      throw const FormatException('CV files must be between 1 byte and 5 MB.');
     }
 
-    final safeName = file.name.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
-    final storageRef = _storage.ref().child(
-          'cvs/$userId/${DateTime.now().microsecondsSinceEpoch}_$safeName',
-        );
-    await storageRef.putData(
-      bytes,
-      SettableMetadata(contentType: contentType),
+    final response = await _apiClient.postBytes<Map<String, dynamic>>(
+      'applications/cv',
+      bytes: bytes,
+      contentType: contentType,
+      headers: {
+        'X-File-Name': Uri.encodeComponent(file.name),
+      },
+      decode: (json) => Map<String, dynamic>.from(json as Map),
     );
-    return storageRef.fullPath;
+
+    final cvReference = response.data['cvReference'];
+    if (cvReference is! String || cvReference.trim().isEmpty) {
+      throw const FormatException('Invalid CV upload response from server.');
+    }
+    return cvReference.trim();
   }
 }

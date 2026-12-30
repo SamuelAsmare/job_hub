@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -79,6 +81,24 @@ void main() {
     postedAt: DateTime.utc(2026, 12, 20),
     employerId: 'emp_1',
   );
+
+  testWidgets('EmployerDashboardScreen renders loading state while vacancies load',
+      (tester) async {
+    final completer = Completer<List<Job>>();
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          employerIdProvider.overrideWithValue('emp_1'),
+          employerProfileProvider('emp_1').overrideWith((_) async => sampleProfile),
+          employerVacanciesProvider('emp_1').overrideWith((_) => completer.future),
+        ],
+        child: const MaterialApp(home: EmployerDashboardScreen()),
+      ),
+    );
+
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+  });
 
   testWidgets('EmployerDashboardScreen shows sign-in prompt when unauthenticated', (tester) async {
     await tester.pumpWidget(

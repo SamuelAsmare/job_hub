@@ -34,6 +34,20 @@ function createAuthMiddleware({ tokenVerifier, userStore }) {
       return unauthorized(res);
     }
 
+    const isAuthRegister =
+      req.method === 'POST' &&
+      req.baseUrl === '/auth' &&
+      req.path === '/register';
+
+    if (decodedToken.email_verified === false && !isAuthRegister) {
+      return sendError(
+        res,
+        403,
+        'EMAIL_NOT_VERIFIED',
+        'Please verify your email address before continuing.',
+      );
+    }
+
     try {
       const userSnapshot = await userStore
         .collection('users')

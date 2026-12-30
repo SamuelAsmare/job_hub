@@ -1,3 +1,4 @@
+import '../../../../core/errors/api_exception.dart';
 import '../../../../core/network/api_client.dart';
 import '../../domain/models/user.dart';
 import '../../domain/repositories/auth_repository.dart';
@@ -53,7 +54,7 @@ class AuthRepositoryImpl implements AuthRepository {
       password: password,
     );
 
-    final response = await _apiClient.post<Map<String, dynamic>>(
+    await _apiClient.post<Map<String, dynamic>>(
       'auth/register',
       body: {
         'fullName': fullName.trim(),
@@ -62,7 +63,13 @@ class AuthRepositoryImpl implements AuthRepository {
       decode: (json) => Map<String, dynamic>.from(json as Map),
     );
 
-    return _parseUser(response.data);
+    await _firebaseDataSource.logout();
+    throw const ApiException(
+      type: ApiErrorType.forbidden,
+      statusCode: 403,
+      message:
+          'Account created! Please verify your email address from your inbox before signing in.',
+    );
   }
 
   @override
@@ -73,6 +80,11 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<User?> getCurrentUser() async {
     if (_firebaseDataSource.currentUser == null) {
+      return null;
+    }
+
+    if (!(await _firebaseDataSource.isEmailVerified())) {
+      await _firebaseDataSource.logout();
       return null;
     }
 

@@ -122,6 +122,23 @@ describe('auth middleware', () => {
     assert.equal(response.status, 500);
     assert.equal(response.body.error.code, 'INTERNAL_SERVER_ERROR');
   });
+
+  it('rejects unverified email tokens with 403 EMAIL_NOT_VERIFIED', async () => {
+    const response = await request(
+      createHarness({
+        verifyIdToken: async () => ({
+          uid: 'user-123',
+          email: 'person@example.com',
+          email_verified: false,
+        }),
+      }),
+    )
+      .get('/protected')
+      .set('Authorization', 'Bearer token');
+
+    assert.equal(response.status, 403);
+    assert.equal(response.body.error.code, 'EMAIL_NOT_VERIFIED');
+  });
 });
 
 describe('requireRole', () => {

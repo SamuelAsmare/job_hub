@@ -54,8 +54,24 @@ function validateApplicationStatus(body) {
   };
 }
 
+function validateUpdateApplicationCv(body) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    throw new HttpError(422, 'VALIDATION_ERROR', 'A valid CV payload is required.');
+  }
+
+  const payload = {};
+  for (const field of ['cvReference', 'cvFileName']) {
+    if (typeof body[field] !== 'string' || !body[field].trim()) {
+      throw new HttpError(422, 'VALIDATION_ERROR', `${field} is required.`);
+    }
+    payload[field] = body[field].trim();
+  }
+  return payload;
+}
+
 module.exports = {
   APPLICATION_STATUSES,
   validateCreateApplication,
   validateApplicationStatus,
+  validateUpdateApplicationCv,
 };

@@ -34,6 +34,10 @@ class _FakeAuthFirebaseDataSource implements AuthFirebaseDataSource {
   Object? registerError;
   Object? logoutError;
   bool logoutCalled = false;
+  bool emailVerified = true;
+
+  @override
+  Future<bool> isEmailVerified({bool reload = true}) async => emailVerified;
 
   @override
   firebase.User? get currentUser => fakeCurrentUser;
@@ -142,16 +146,37 @@ void main() {
       });
 
       final repo = AuthRepositoryImpl(firebaseDataSource, apiClient);
-      final user = await repo.register(
-        fullName: '  Addis Tech  ',
-        email: 'hr@addistech.com',
-        password: 'Password123!',
-        role: UserRole.employer,
+      await expectLater(
+        () => repo.register(
+          fullName: '  Addis Tech  ',
+          email: 'hr@addistech.com',
+          password: 'Password123!',
+          role: UserRole.employer,
+        ),
+        throwsA(
+          isA<ApiException>()
+              .having((e) => e.type, 'type', ApiErrorType.forbidden),
+        ),
       );
+      expect(firebaseDataSource.logoutCalled, isTrue);
+    });
 
-      expect(user, isNotNull);
-      expect(user!.role, UserRole.employer);
-      expect(user.fullName, 'Addis Tech');
+    test('getCurrentUser signs out and returns null when email is unverified',
+        () async {
+      firebaseDataSource.fakeCurrentUser = _FakeFirebaseUser();
+      firebaseDataSource.emailVerified = false;
+      var apiCalled = false;
+      final apiClient = buildApiClient((request) async {
+        apiCalled = true;
+        return http.Response('{}', 200);
+      });
+
+      final repo = AuthRepositoryImpl(firebaseDataSource, apiClient);
+      final user = await repo.getCurrentUser();
+
+      expect(user, isNull);
+      expect(firebaseDataSource.logoutCalled, isTrue);
+      expect(apiCalled, isFalse);
     });
 
     test('getCurrentUser returns null without calling API when signed out',
