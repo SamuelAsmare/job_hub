@@ -1,16 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/datasources/message_local_datasource.dart';
 import '../../data/repositories/message_remote_repository.dart';
 import '../../../../core/providers/api_client_provider.dart';
 import '../../domain/models/conversation.dart';
 import '../../domain/models/message.dart';
 import '../../domain/repositories/message_repository.dart';
 import '../../data/datasources/message_socket_service.dart';
-
-final messageLocalDataSourceProvider = Provider<MessageLocalDataSource>((ref) {
-  return MessageLocalDataSource();
-});
 
 final messageRepositoryProvider = Provider<MessageRepository>((ref) {
   return MessageRemoteRepository(ref.watch(apiClientProvider));
