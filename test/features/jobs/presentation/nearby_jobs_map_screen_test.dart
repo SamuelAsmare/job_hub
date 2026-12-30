@@ -149,6 +149,12 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('No jobs found within'), findsNothing);
+    expect(
+      find.text(
+        'Found 1 nearby job within 10 km. Tap a red pin to view details.',
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.location_on), findsOneWidget);
   });
 

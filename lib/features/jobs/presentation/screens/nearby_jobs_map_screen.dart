@@ -250,7 +250,12 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
                             '“Search this area”. Vacancies must have a map '
                             'pin to appear.',
                           )
-                        : const SizedBox.shrink(),
+                        : _buildMessage(
+                            'Found ${jobs.length} nearby '
+                            '${jobs.length == 1 ? 'job' : 'jobs'} within '
+                            '${_selectedRadius.toStringAsFixed(0)} km. '
+                            'Tap a red pin to view details.',
+                          ),
                   ),
                   Positioned(
                     right: 16,
