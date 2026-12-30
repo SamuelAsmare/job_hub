@@ -156,5 +156,23 @@ void main() {
         throwsUnsupportedError,
       );
     });
+
+    test('failure path: throws StateError when stored notification has invalid createdAt',
+        () async {
+      await firestore.collection('notifications').doc('bad_notif').set({
+        'id': 'bad_notif',
+        'userId': 'user_001',
+        'title': 'Corrupted',
+        'message': 'Missing timestamp',
+        'type': 'system',
+        'isRead': false,
+        'createdAt': 'not-a-timestamp',
+      });
+
+      await expectLater(
+        () => repository.getNotifications('user_001'),
+        throwsStateError,
+      );
+    });
   });
 }

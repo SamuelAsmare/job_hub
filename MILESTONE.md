@@ -11,21 +11,20 @@
 - **Device & AI Features:**
   - `LocationService` and `NearbyJobsMapScreen` handle granted, denied, permanently denied, and disabled-service states with rationale and city-search fallback.
   - `AiSummaryRepositoryImpl` (`POST /jobs/:jobId/summary`) and resume review (`POST /applications/resume-review`) backed by Groq on the server with consent, visible disclosure, and deterministic fallback (`AI_FEATURE.md`).
-- **Release, Branding & Accessibility (Codebase):**
-  - `development` (`com.smny.job_hub.dev`) and `production` (`com.smny.job_hub`) Android flavours, launcher icon, splash screen, `version: 1.0.0+1`, and `key.properties` release signing config.
-  - Automated 360 px / 900 px + 2.0x text-scale layout tests (`test/accessibility_layout_test.dart`) and WCAG AA contrast tests (`test/core/theme_contrast_test.dart`).
-  - Required docs created/updated: `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md` (with data-safety table), `USER_TEST.md`, `ACCESSIBILITY.md`, `RELEASE.md`, and `AI_USAGE.md`.
+- **Release, Branding & Accessibility:**
+  - `development` (`com.smny.job_hub.dev`, `android/app/src/development/google-services.json`) and `production` (`com.smny.job_hub`, `android/app/src/production/google-services.json`) Android flavours, launcher icon, splash screen, `version: 1.0.0+1`, and `key.properties` release signing config (keystore & `key.properties` excluded from Git).
+  - Signed production APK built (`app-production-release.apk`) pointing to the deployed Render Express API (`https://jobhub-api-tbr4.onrender.com`) with 90-second cold-start timeouts; Firestore rules & indexes deployed to `jobhub-smny`.
+  - Automated 360 px / 900 px + 2.0x text-scale layout tests (`test/accessibility_layout_test.dart`), WCAG AA contrast tests (`test/core/theme_contrast_test.dart`), and `tooltip` labels on icon-only buttons.
+  - Required docs and presentation created/updated: `README.md` (with `docs/screenshots/`), `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md` (with data-safety table), `USER_TEST.md`, `ACCESSIBILITY.md`, `RELEASE.md`, `AI_USAGE.md`, and `docs/JobHub_Presentation.pptx`.
 - **Automated Testing & CI:**
   - GitHub Actions CI (`.github/workflows/ci.yml`) running `flutter pub get`, `flutter analyze --fatal-infos`, `flutter test --coverage`, and `cd functions && npm test` on Flutter `3.47.7` and Node `20`.
   - Failure-path tests for every active repository (`AuthRepositoryImpl`, `JobSeekerProfileRepositoryImpl`, `JobRepositoryImpl`, `EmployerRepositoryImpl`, `ApplicationRepositoryImpl`, `SavedJobRepositoryImpl`, `NotificationRepositoryImpl`, `SettingsRepositoryImpl`, `MessageRemoteRepository`, `AiSummaryRepositoryImpl`).
   - Main-story integration tests (`test/integration/main_stories_integration_test.dart`, `test/integration/applicants_profile_integration_test.dart`, `integration_test/app_flows_test.dart`) covering US1, US2, US3, US4, US5, US6, and US7.
   - Firestore security rules tests (`test/firestore_rules/firestore.rules.test.mjs`) covering allowed and denied operations.
 
-### Remaining External / Configuration Steps (Before `final` Tag)
-- **Production Deployment:** Set `GROQ_API_KEY` secret, deploy `functions`, `firestore:rules`, and `firestore:indexes`, and record the live HTTPS `API_BASE_URL` in `README.md`.
-- **Development Firebase Config:** Register `com.smny.job_hub.dev` in Firebase and add `android/app/src/development/google-services.json`.
-- **Signed Release Build & Phone QA:** Generate upload keystore + `android/key.properties` locally (out of Git), build `--release --flavor production`, test on a real Android phone, and attach the `.apk`/`.aab` to the `final` GitHub Release.
-- **Screenshots & Manual Checks:** Add genuine app screenshots under `docs/screenshots/` for `README.md`, complete manual TalkBack / `USER_TEST.md` follow-ups, and prepare presentation slides.
+### Remaining Manual / GitHub Steps (Before `final` Tag)
+- **Physical Phone QA:** Install `app-production-release.apk` on a real Android phone to smoke-test production flows and complete manual TalkBack checks in `ACCESSIBILITY.md`.
+- **Merge, Tag & Release:** Merge `test/natnael-final-integration-milestone` into `main`, tag `final`, push `final`, and attach `app-production-release.apk` to the GitHub Release.
 
 ---
 
@@ -45,10 +44,10 @@
 | Rubric Area | Self-Score / Status | Evidence (1 Sentence) |
 | --- | --- | --- |
 | Architecture & Core Flows | **Complete** | 18+ `go_router` screens, Riverpod providers, `@freezed` models, feature-first folders, and all Must/Should user stories (`US1`–`US7`) are implemented with loading, error, empty, and validation states. |
-| Data & Backend | **Code Complete (Deploy Pending)** | `shared_preferences`, `sqflite`, Express REST (`functions/`), Firebase Auth, and Cloud Firestore all run behind repository interfaces; production deployment URL is pending configuration. |
+| Data & Backend | **Complete** | `shared_preferences`, `sqflite`, Express REST (`functions/` deployed at `https://jobhub-api-tbr4.onrender.com`), Firebase Auth, and Cloud Firestore (rules & indexes deployed) all run behind repository interfaces. |
 | Device & AI Features | **Complete** | `geolocator` handles all permission outcomes with rationale and city-search fallback, and Groq-backed AI summary/resume review run behind interfaces with consent, disclosure, and deterministic fallback. |
-| Testing & CI | **Complete** | 338 Flutter tests (74.72% line coverage), 85 backend tests, 17 Firestore rules tests, main-story integration tests (`US1`–`US7`), repository failure-path tests, and GitHub Actions CI all pass on Flutter `3.47.7`. |
-| Accessibility, Release & Docs | **Code Complete (Release Build Pending)** | Flavours, branding, layout/contrast tests, `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md`, `USER_TEST.md`, `ACCESSIBILITY.md`, and `RELEASE.md` are complete; screenshots, dev `google-services.json`, and signed `.apk`/`.aab` build remain. |
+| Testing & CI | **Complete** | 339 Flutter tests (74.80% line coverage), 85 backend tests, 17 Firestore rules tests, main-story integration tests (`US1`–`US7`), repository failure-path tests, and GitHub Actions CI all pass on Flutter `3.47.7`. |
+| Accessibility, Release & Docs | **Complete** | Flavours (`development` & `production`), branding, signed `app-production-release.apk`, layout/contrast tests, `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md`, `USER_TEST.md`, `ACCESSIBILITY.md`, `RELEASE.md`, and `docs/JobHub_Presentation.pptx` are complete. |
 
 ---
 
@@ -68,8 +67,8 @@ No issues found! (ran in 2.7s)
 
 ### `flutter test --coverage`
 ```text
-00:21 +338: All tests passed!
-Line coverage: 3621/4846 (74.72%)
+00:31 +339: All tests passed!
+Line coverage: 3627/4849 (74.80%)
 ```
 
 ### Backend Tests (`cd functions && npm ci && npm test`)
