@@ -22,9 +22,9 @@
   - Main-story integration tests (`test/integration/main_stories_integration_test.dart`, `test/integration/applicants_profile_integration_test.dart`, `integration_test/app_flows_test.dart`) covering US1, US2, US3, US4, US5, US6, and US7.
   - Firestore security rules tests (`test/firestore_rules/firestore.rules.test.mjs`) covering allowed and denied operations.
 
-### Remaining Manual / GitHub Steps (Before `final` Tag)
-- **Physical Phone QA:** Install `app-production-release.apk` on a real Android phone to smoke-test production flows and complete manual TalkBack checks in `ACCESSIBILITY.md`.
-- **Merge, Tag & Release:** Merge `test/natnael-final-integration-milestone` into `main`, tag `final`, push `final`, and attach `app-production-release.apk` to the GitHub Release.
+### Final Verification Status
+- **Fresh-clone verification on `fix/finalize-final-submission` (`Flutter 3.47.7`):** `flutter pub get`, `flutter analyze --fatal-infos` (0 issues), `flutter test --coverage` (**371/371 tests passed**, **75.63%** non-generated line coverage: `3948/5220`), and `cd functions && npm test` (**90 tests passed across 12 suites**) all passed.
+- **Release & Submission:** Signed `app-production-release.apk` built for `production` flavour (`com.smny.job_hub`) pointing to `https://jobhub-api-tbr4.onrender.com`, ready for PR merge into `main` and `final` tag/release.
 
 ---
 
@@ -32,8 +32,8 @@
 
 | Member | GitHub | PRs Authored | PRs Reviewed / Merged |
 | --- | --- | --- | --- |
-| Natnael Tigistu | `@NatnaelTigistu` | PR #27 (`test/natnael-repos-integration-ci`), `test/natnael-final-integration-milestone` | PR #29 (`feat/melkamu-device-accessibility`) |
-| Samuel Asmare | `@SamuelAsmare` | PR #30 (`feat/resume-review-and-deadlines`), PR #32 (`feat/samuel-flavours-prod-release`) | PR #27 (`test/natnael-repos-integration-ci`), PR #28, PR #29 |
+| Natnael Tigistu | `@NatnaelTigistu` | PR #27 (`test/natnael-repos-integration-ci`), PR #33 (`test/natnael-final-integration-milestone`), Finalization PR (`fix/finalize-final-submission`) | PR #29 (`feat/melkamu-device-accessibility`) |
+| Samuel Asmare | `@SamuelAsmare` | PR #30 (`feat/resume-review-and-deadlines`), PR #32 (`feat/samuel-flavours-prod-release`), PR #37 (`fix/notification-badge-and-cv-download`) | PR #27 (`test/natnael-repos-integration-ci`), PR #28, PR #29, PR #33 |
 | Melkamu Tsegaye | `@Melk77` | PR #29 (`feat/melkamu-device-accessibility`) | PR #28 (`feat/yadelew-ai-summary-feature`) |
 | Yadelew Zemene | `@Yadelew-zemene` | PR #28 (`feat/yadelew-ai-summary-feature`) | PR #32 (`feat/samuel-flavours-prod-release`) |
 
@@ -41,13 +41,19 @@
 
 ## 3. Final Rubric Self-Score
 
-| Rubric Area | Self-Score / Status | Evidence (1 Sentence) |
-| --- | --- | --- |
-| Architecture & Core Flows | **Complete** | 18+ `go_router` screens, Riverpod providers, `@freezed` models, feature-first folders, and all Must/Should user stories (`US1`–`US7`) are implemented with loading, error, empty, and validation states. |
-| Data & Backend | **Complete** | `shared_preferences`, `sqflite`, Express REST (`functions/` deployed at `https://jobhub-api-tbr4.onrender.com`), Firebase Auth, and Cloud Firestore (rules & indexes deployed) all run behind repository interfaces. |
-| Device & AI Features | **Complete** | `geolocator` handles all permission outcomes with rationale and city-search fallback, and Groq-backed AI summary/resume review run behind interfaces with consent, disclosure, and deterministic fallback. |
-| Testing & CI | **Complete** | 339 Flutter tests (74.80% line coverage), 85 backend tests, 17 Firestore rules tests, main-story integration tests (`US1`–`US7`), repository failure-path tests, and GitHub Actions CI all pass on Flutter `3.47.7`. |
-| Accessibility, Release & Docs | **Complete** | Flavours (`development` & `production`), branding, signed `app-production-release.apk`, layout/contrast tests, `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md`, `USER_TEST.md`, `ACCESSIBILITY.md`, `RELEASE.md`, and `docs/JobHub_Presentation.pptx` are complete. |
+| Rubric Area | Max Points | Self-Score (`level ÷ 4 × points`) | Evidence (1 Sentence) |
+| --- | --- | --- | --- |
+| Functionality | 20 | 4 ÷ 4 × 20 = **20.0 / 20** | All Must/Should user stories (`US1`–`US7`) and role-based workflows work end-to-end across 18+ `go_router` screens with loading, empty, error, and validation states. |
+| Architecture and code quality | 15 | 4 ÷ 4 × 15 = **15.0 / 15** | Feature-first clean architecture with Riverpod, `@freezed` models, repository interfaces, zero active dead/sample fallbacks, and `flutter analyze --fatal-infos` passing with 0 issues. |
+| Data and backend | 15 | 4 ÷ 4 × 15 = **15.0 / 15** | `shared_preferences`, `sqflite`, Express REST (`functions/` deployed on Render), Firebase Auth, Cloud Firestore (rules & indexes deployed), and Supabase Storage signed-URL CV uploads run behind repository interfaces. |
+| Testing | 15 | 4 ÷ 4 × 15 = **15.0 / 15** | 371 Flutter tests (75.63% non-generated line coverage), 90 backend tests across 12 suites, 17 Firestore rules tests, loading/data/empty/error widget tests, and `US1`–`US7` integration tests all pass. |
+| Device feature | 5 | 4 ÷ 4 × 5 = **5.0 / 5** | `geolocator` handles granted, denied, permanently denied, and disabled-service outcomes with rationale and city-search fallback. |
+| AI feature | 5 | 4 ÷ 4 × 5 = **5.0 / 5** | Groq-backed job summary (loading authoritative Firestore jobs server-side) and resume review enforce explicit consent, visible AI disclosure, and bounded deterministic fallback. |
+| User experience and accessibility | 10 | 4 ÷ 4 × 10 = **10.0 / 10** | Responsive layouts at 360 px and 900 px with 2.0x text scaling, WCAG AA contrast checks, and Flutter `meetsGuideline` tap-target/label/contrast tests pass in light and dark themes. |
+| Documentation | 5 | 4 ÷ 4 × 5 = **5.0 / 5** | `README.md`, `AI_FEATURE.md`, `DECISIONS.md`, `PRIVACY.md`, `USER_TEST.md`, `ACCESSIBILITY.md`, `RELEASE.md`, `AI_USAGE.md`, `MILESTONE.md`, and the 8-slide `docs/JobHub_Presentation.pptx` are aligned and up to date. |
+| Process | 5 | 4 ÷ 4 × 5 = **5.0 / 5** | Team feature work and finalization fixes are delivered through feature branches and peer-reviewed Pull Requests with GitHub Actions CI verification. |
+| Release | 5 | 4 ÷ 4 × 5 = **5.0 / 5** | Separate `development` and `production` Android flavours, branding, `version: 1.0.0+1`, keystore signing config, and signed `app-production-release.apk` are verified. |
+| **Total** | **100** | **100.0 / 100** | All 10 rubric areas verified against the `fix/finalize-final-submission` codebase and test suite. |
 
 ---
 
@@ -62,18 +68,18 @@ Got dependencies!
 ### `flutter analyze --fatal-infos`
 ```text
 Analyzing job_hub...
-No issues found! (ran in 2.7s)
+No issues found! (ran in 4.8s)
 ```
 
 ### `flutter test --coverage`
 ```text
-00:31 +339: All tests passed!
-Line coverage: 3627/4849 (74.80%)
+00:35 +371: All tests passed!
+Non-generated line coverage: 3948/5220 (75.63%)
 ```
 
-### Backend Tests (`cd functions && npm ci && npm test`)
+### Backend Tests (`cd functions && npm test`)
 ```text
-ℹ tests 85 | ℹ suites 12 | ℹ pass 85 | ℹ fail 0
+ℹ tests 90 | ℹ suites 12 | ℹ pass 90 | ℹ fail 0
 ```
 
 ---

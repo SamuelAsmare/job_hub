@@ -21,8 +21,8 @@ This checklist separates completed implementation from verification outcomes, bl
 
 - [x] `flutter pub get` (succeeded).
 - [x] `flutter analyze --fatal-infos` (`No issues found!`).
-- [x] `flutter test --coverage` (all tests passed, 74.76%+ line coverage).
-- [x] `cd functions && npm ci && npm test` (85 tests passed across 12 suites, including `/health`, `/auth`, `/profile`, `/employer`, `/jobs`, `/applications`, `/messages`, AI summary, resume review, and resume text extraction).
+- [x] `flutter test --coverage` (371/371 tests passed, 75.63% non-generated line coverage).
+- [x] `cd functions && npm ci && npm test` (90 tests passed across 12 suites, including `/health`, `/auth`, `/profile`, `/employer`, `/jobs`, `/applications`, `/messages`, AI summary, resume review, resume text extraction, and Supabase Storage CV uploads).
 - [x] `cd test/firestore_rules && npm test` (17 tests passed against the Firestore Emulator).
 - [x] `flutter build apk --flavor development --debug --dart-define=APP_ENV=development --dart-define=USE_FIREBASE_EMULATORS=true` (built `app-development-debug.apk`).
 - [x] `flutter build apk --release --flavor production --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com` (built signed `app-production-release.apk`).
