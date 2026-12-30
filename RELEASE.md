@@ -45,11 +45,11 @@ This checklist separates completed implementation from verification outcomes, bl
 
 ## Production deployment requirements
 
-- [ ] Confirm the production Firebase project (`jobhub-smny`), billing, enabled APIs, IAM permissions, runtime config, Firestore rules, and composite indexes.
-- [ ] Configure the production secret via `firebase functions:secrets:set GROQ_API_KEY` before deploying Functions.
-- [ ] Deploy `functions`, `firestore:rules`, and `firestore:indexes` only after explicit owner authorization.
-- [ ] Record the actual deployed HTTPS URL of the `api` function and pass it as `--dart-define=API_BASE_URL=...`.
-- [ ] Smoke-test `/health`, `/auth`, `/profile`, `/jobs`, `/jobs/:jobId/summary`, `/employer`, `/applications`, `/applications/resume-review`, and `/messages` against the deployed environment.
+- [x] Production Firebase project (`jobhub-smny`) confirmed, with `firestore:rules` and `firestore:indexes` deployed.
+- [x] Express REST backend deployed to Render (`https://jobhub-api-tbr4.onrender.com`, `GET /health` returns 200) and configured as the production default in `AppEnvironment`.
+- [x] Deployed production API base URL documented in `README.md` (`--dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com`).
+- [ ] Optional: configure `GROQ_API_KEY` in Render environment variables if live Groq responses are preferred over the bounded deterministic fallback.
+- [ ] Smoke-test `/health`, `/auth`, `/profile`, `/jobs`, `/jobs/:jobId/summary`, `/employer`, `/applications`, `/applications/resume-review`, and `/messages` against the deployed environment from a physical device.
 
 ## Signing and real-device testing requirements
 

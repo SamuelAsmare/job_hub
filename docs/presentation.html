@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>JobHub — Final Project Presentation</title>
+  <style>
+    @page {
+      size: 1280px 720px;
+      margin: 0;
+    }
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background: #111111;
+      color: #000000;
+      line-height: 1.4;
+    }
+    .slide {
+      width: 1280px;
+      height: 720px;
+      background: #ffffff;
+      color: #000000;
+      margin: 24px auto;
+      padding: 44px 56px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      border: 2px solid #000000;
+      page-break-after: always;
+      overflow: hidden;
+    }
+    .slide.dark {
+      background: #000000;
+      color: #ffffff;
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      border-bottom: 2px solid currentColor;
+      padding-bottom: 12px;
+      margin-bottom: 22px;
+    }
+    .kicker {
+      font-size: 13px;
+      font-weight: 700;
+      letter-spacing: 0.12em;
+      text-transform: uppercase;
+    }
+    .speaker {
+      font-size: 13px;
+      font-weight: 600;
+      border: 1px solid currentColor;
+      padding: 3px 10px;
+    }
+    h1 {
+      font-size: 56px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      line-height: 1.08;
+    }
+    h2 {
+      font-size: 32px;
+      font-weight: 800;
+      letter-spacing: -0.01em;
+      margin-bottom: 14px;
+    }
+    h3 {
+      font-size: 17px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      margin-bottom: 8px;
+      border-bottom: 1px solid currentColor;
+      padding-bottom: 4px;
+    }
+    p, li, td, th {
+      font-size: 15px;
+    }
+    .lead {
+      font-size: 20px;
+      max-width: 960px;
+      margin-top: 14px;
+    }
+    .content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 24px;
+      flex: 1;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 18px;
+      flex: 1;
+    }
+    .grid-4 {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+    }
+    .box {
+      border: 1.5px solid currentColor;
+      padding: 16px 18px;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      background: #ffffff;
+      color: #000000;
+    }
+    .slide.dark .box {
+      background: #000000;
+      color: #ffffff;
+      border-color: #ffffff;
+    }
+    .box.inverted {
+      background: #000000;
+      color: #ffffff;
+      border-color: #000000;
+    }
+    .slide.dark .box.inverted {
+      background: #ffffff;
+      color: #000000;
+      border-color: #ffffff;
+    }
+    ul {
+      padding-left: 18px;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+    }
+    th, td {
+      border: 1px solid currentColor;
+      padding: 8px 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      font-weight: 700;
+      text-transform: uppercase;
+      font-size: 13px;
+      letter-spacing: 0.04em;
+      background: #000000;
+      color: #ffffff;
+    }
+    .stat-num {
+      font-size: 38px;
+      font-weight: 800;
+      line-height: 1.05;
+    }
+    .stat-label {
+      font-size: 13px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      margin-top: 4px;
+    }
+    .mono {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 13px;
+    }
+    .diagram-row {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      align-items: stretch;
+    }
+    .shot-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 16px;
+      flex: 1;
+      align-items: center;
+    }
+    .shot-card {
+      border: 1.5px solid #000000;
+      padding: 8px;
+      text-align: center;
+      background: #ffffff;
+    }
+    .shot-card img {
+      width: 100%;
+      height: 360px;
+      object-fit: contain;
+      filter: grayscale(100%) contrast(105%);
+      border: 1px solid #000000;
+    }
+    .shot-card .caption {
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 6px;
+      text-transform: uppercase;
+    }
+    .footer {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-top: 1px solid currentColor;
+      padding-top: 10px;
+      margin-top: 18px;
+      font-size: 12px;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+    }
+    @media print {
+      body { background: #ffffff; }
+      .slide { margin: 0; border: none; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- SLIDE 1: TITLE & TEAM -->
+<section class="slide dark">
+  <div class="header">
+    <span class="kicker">Mobile Application Development · Final Project Presentation</span>
+    <span class="speaker">Speaker 1: Samuel Asmare</span>
+  </div>
+  <div class="content">
+    <div>
+      <h1>JobHub</h1>
+      <p class="lead">
+        A centralized mobile job-search and recruitment platform connecting job seekers and employers with role-based workflows, geolocation discovery, AI-assisted job summaries and resume review, real-time notifications, and employer-controlled messaging.
+      </p>
+    </div>
+    <div class="grid-4">
+      <div class="box inverted">
+        <div class="stat-num">18+</div>
+        <div class="stat-label">go_router Screens &amp; Role Guards</div>
+      </div>
+      <div class="box">
+        <div class="stat-num">7 / 7</div>
+        <div class="stat-label">Must &amp; Should Stories Implemented</div>
+      </div>
+      <div class="box">
+        <div class="stat-num">338</div>
+        <div class="stat-label">Flutter Tests · 74.76% Coverage</div>
+      </div>
+      <div class="box">
+        <div class="stat-num">85 + 17</div>
+        <div class="stat-label">REST API &amp; Firestore Rules Tests</div>
+      </div>
+    </div>
+    <table>
+      <thead>
+        <tr>
+          <th>Team Member</th>
+          <th>GitHub</th>
+          <th>Primary Ownership</th>
+          <th>Presentation Section</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Samuel Asmare</strong></td>
+          <td class="mono">@SamuelAsmare</td>
+          <td>Router, Flavours, Release Signing, Applications &amp; Resume Review</td>
+          <td>Overview, Architecture &amp; Live Demo</td>
+        </tr>
+        <tr>
+          <td><strong>Melkamu Tsegaye</strong></td>
+          <td class="mono">@Melk77</td>
+          <td>UI/Navigation, Device Location (`geolocator`), Accessibility &amp; User Testing</td>
+          <td>User Flows, Device Feature &amp; Accessibility</td>
+        </tr>
+        <tr>
+          <td><strong>Yadelew Zemene</strong></td>
+          <td class="mono">@Yadelew-zemene</td>
+          <td>Express REST API, AI Job Summary (`US3`), Decisions &amp; AI Usage</td>
+          <td>Backend API, AI Architecture &amp; Consent</td>
+        </tr>
+        <tr>
+          <td><strong>Natnael Tigistu</strong></td>
+          <td class="mono">@NatnaelTigistu</td>
+          <td>Firestore, Employer CRUD, CI/CD, Integration &amp; Failure-Path Tests</td>
+          <td>Data Persistence, Security Rules, Testing &amp; CI</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer">
+    <span>JOBHUB · FINAL SUBMISSION (TAG: final)</span>
+    <span>SLIDE 1 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 2: PROBLEM, USERS & USER STORIES -->
+<section class="slide">
+  <div class="header">
+    <span class="kicker">Problem Statement &amp; Scope</span>
+    <span class="speaker">Speaker 1: Samuel Asmare</span>
+  </div>
+  <div class="content">
+    <h2>Problem, Target Users &amp; Implemented Stories</h2>
+    <div class="grid-2">
+      <div class="box">
+        <div>
+          <h3>Why JobHub Exists</h3>
+          <ul>
+            <li><strong>Fragmented discovery:</strong> Vacancies are scattered across social channels and websites, making comparison and tracking difficult.</li>
+            <li><strong>Application friction:</strong> Seekers lose track of requirements, CVs, and status updates; employers struggle to screen applicants in one place.</li>
+            <li><strong>Mobile-first fit:</strong> Enables instant search, nearby map discovery, CV submission, and status notifications without a desktop.</li>
+          </ul>
+        </div>
+        <div class="box inverted" style="margin-top: 12px;">
+          <strong>Two Primary Roles:</strong> Job Seekers (browse, map, AI summary, apply, save, track) and Employers (publish, edit/close vacancies, review applicants, control chat).
+        </div>
+      </div>
+      <div class="box">
+        <h3>User Story Coverage (PROPOSAL.md)</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>Story</th>
+              <th>Priority</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr><td><strong>US1</strong></td><td>Role-based registration, login &amp; profile</td><td>Must</td><td>Done</td></tr>
+            <tr><td><strong>US2</strong></td><td>Search, filter &amp; nearby map jobs</td><td>Must</td><td>Done</td></tr>
+            <tr><td><strong>US3</strong></td><td>AI job-description summary + consent</td><td>Should</td><td>Done</td></tr>
+            <tr><td><strong>US4</strong></td><td>CV upload, resume review &amp; apply</td><td>Must</td><td>Done</td></tr>
+            <tr><td><strong>US5</strong></td><td>Employer vacancy CRUD + map pin</td><td>Must</td><td>Done</td></tr>
+            <tr><td><strong>US6</strong></td><td>Applicant review &amp; status updates</td><td>Must</td><td>Done</td></tr>
+            <tr><td><strong>US7</strong></td><td>Saved jobs &amp; Firestore notifications</td><td>Should</td><td>Done</td></tr>
+            <tr><td><strong>US8</strong></td><td>Employer-controlled messaging</td><td>Could</td><td>Done</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>EVERY MUST, SHOULD &amp; COULD STORY DELIVERED</span>
+    <span>SLIDE 2 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 3: ARCHITECTURE & TECH STACK -->
+<section class="slide">
+  <div class="header">
+    <span class="kicker">System Architecture</span>
+    <span class="speaker">Speaker 2: Yadelew Zemene</span>
+  </div>
+  <div class="content">
+    <h2>Feature-First Clean Architecture &amp; Data Sources</h2>
+    <div class="diagram-row">
+      <div class="box">
+        <h3>1. Presentation</h3>
+        <ul>
+          <li>18+ screens under <span class="mono">lib/features/*/presentation/</span></li>
+          <li><span class="mono">go_router</span> with auth &amp; role redirects</li>
+          <li>Riverpod notifiers &amp; async providers</li>
+          <li>Explicit loading, error, empty &amp; offline states</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>2. Domain</h3>
+        <ul>
+          <li>Immutable <span class="mono">@freezed</span> models in 9 features</li>
+          <li>Abstract repository interfaces decoupling UI from storage</li>
+          <li>Domain validators &amp; <span class="mono">OfflineResumeChecker</span></li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>3. Data &amp; Local</h3>
+        <ul>
+          <li><span class="mono">ApiClient</span> (Firebase ID token + 90s timeout)</li>
+          <li><span class="mono">shared_preferences</span> &amp; <span class="mono">sqflite</span> cache</li>
+          <li>Direct Cloud Firestore (<span class="mono">savedJobs</span>, <span class="mono">notifications</span>)</li>
+        </ul>
+      </div>
+      <div class="box inverted">
+        <h3>4. Backend (Render)</h3>
+        <ul>
+          <li>Node 20 Express API (<span class="mono">functions/src/</span>)</li>
+          <li>Firebase Auth token &amp; role middleware</li>
+          <li>Firebase Admin SDK → Firestore</li>
+          <li>Server-side Groq AI proxy</li>
+        </ul>
+      </div>
+    </div>
+    <table style="margin-top: 16px;">
+      <thead>
+        <tr>
+          <th>Key Architectural Decision</th>
+          <th>Rationale</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Repository interfaces + Riverpod + Freezed</strong></td>
+          <td>Keeps UI declarative, guarantees immutability, and enables fast fake/mock testing without network calls.</td>
+        </tr>
+        <tr>
+          <td><strong>Express REST API + Admin SDK alongside direct Firestore</strong></td>
+          <td>Enforces server-side business rules (duplicate applications, deadline checks, employer-gated seeker profiles &amp; messaging) while keeping bookmarks/alerts reactive.</td>
+        </tr>
+        <tr>
+          <td><strong>Environment separation (`development` / `production`)</strong></td>
+          <td><span class="mono">AppEnvironment.validate()</span> prevents emulator leaks in production and supports local overrides via <span class="mono">--dart-define=API_BASE_URL=...</span>.</td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="footer">
+    <span>FEATURE-FIRST ARCHITECTURE · ZERO ACTIVE IN-MEMORY FALLBACKS</span>
+    <span>SLIDE 3 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 4: APP WALKTHROUGH (SCREENSHOTS) -->
+<section class="slide">
+  <div class="header">
+    <span class="kicker">User Experience &amp; Screens</span>
+    <span class="speaker">Speaker 3: Melkamu Tsegaye</span>
+  </div>
+  <div class="content">
+    <h2>Core Application Screens &amp; Live Demo Flows</h2>
+    <div class="shot-grid">
+      <div class="shot-card">
+        <img src="screenshots/welcome.png" alt="Welcome Screen" />
+        <div class="caption">1. Welcome &amp; Guest Entry</div>
+      </div>
+      <div class="shot-card">
+        <img src="screenshots/job_details_ai.png" alt="Job Details and AI Summary" />
+        <div class="caption">2. Job Details &amp; AI Summary</div>
+      </div>
+      <div class="shot-card">
+        <img src="screenshots/apply_job.png" alt="Apply for Job" />
+        <div class="caption">3. Apply, CV &amp; Resume Review</div>
+      </div>
+      <div class="shot-card">
+        <img src="screenshots/employer_dashboard.png" alt="Employer Dashboard" />
+        <div class="caption">4. Employer Dashboard &amp; CRUD</div>
+      </div>
+    </div>
+    <div class="box" style="margin-top: 12px; padding: 10px 16px;">
+      <strong>Demo Flow:</strong> Guest browses jobs &amp; nearby map → Signs in as Job Seeker → Generates consented AI job summary → Submits application with saved CV → Switches to Employer account → Reviews applicant profile, updates status, and triggers Firestore notification.
+    </div>
+  </div>
+  <div class="footer">
+    <span>LIVE DEMO ON PRODUCTION FLAVOUR (https://jobhub-api-tbr4.onrender.com)</span>
+    <span>SLIDE 4 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 5: DEVICE FEATURE & ACCESSIBILITY -->
+<section class="slide">
+  <div class="header">
+    <span class="kicker">Device Feature &amp; Inclusive Design</span>
+    <span class="speaker">Speaker 3: Melkamu Tsegaye</span>
+  </div>
+  <div class="content">
+    <h2>Geolocation Permissions, Responsive Layout &amp; Accessibility</h2>
+    <div class="grid-2">
+      <div class="box">
+        <div>
+          <h3>Device Feature: `geolocator` Nearby Jobs</h3>
+          <ul>
+            <li><strong>Pre-permission rationale:</strong> Explains why location is requested before triggering the OS prompt, with a city-search alternative.</li>
+            <li><strong>Every outcome handled:</strong>
+              <ul>
+                <li><strong>Granted:</strong> Centers map and queries <span class="mono">getNearbyJobs(lat, lng, radius)</span>.</li>
+                <li><strong>Denied:</strong> Shows clear message with Retry and City Search fallback.</li>
+                <li><strong>Permanently denied:</strong> Provides direct button to <span class="mono">Geolocator.openAppSettings()</span>.</li>
+                <li><strong>Service disabled:</strong> Provides direct button to <span class="mono">Geolocator.openLocationSettings()</span>.</li>
+              </ul>
+            </li>
+            <li>Verified with unit &amp; widget tests (<span class="mono">location_service_test.dart</span>, <span class="mono">location_permission_screen_test.dart</span>).</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box">
+        <div>
+          <h3>Accessibility &amp; Layout Verification</h3>
+          <ul>
+            <li><strong>No overflow at 360 px &amp; 900 px:</strong> Automated tests (<span class="mono">accessibility_layout_test.dart</span>) verify 14 screens at both widths with <strong>2.0× text scaling</strong> in light and dark themes.</li>
+            <li><strong>Contrast &amp; touch targets:</strong> Automated WCAG AA (&ge; 4.5:1) contrast checks (<span class="mono">theme_contrast_test.dart</span>) and &ge; 48&times;48 dp button checks.</li>
+            <li><strong>Icon labels:</strong> All icon-only buttons carry <span class="mono">tooltip</span> / <span class="mono">Semantics</span> labels, including vacancy map markers.</li>
+            <li><strong>User Testing (<span class="mono">USER_TEST.md</span>):</strong> Evaluated by real seeker &amp; employer testers; fixed navigation and feedback gaps.</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>ALL PERMISSION OUTCOMES HANDLED · 360 PX &amp; 900 PX TESTED AT 2.0× TEXT</span>
+    <span>SLIDE 5 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 6: AI FEATURES & PRIVACY -->
+<section class="slide">
+  <div class="header">
+    <span class="kicker">Responsible AI &amp; Privacy</span>
+    <span class="speaker">Speaker 2: Yadelew Zemene</span>
+  </div>
+  <div class="content">
+    <h2>AI Features (`US3` + Resume Review) &amp; Data Safety</h2>
+    <div class="grid-2">
+      <div class="box">
+        <div>
+          <h3>AI Design: Interface, Consent &amp; Disclosure</h3>
+          <ul>
+            <li><strong>Behind an interface:</strong> <span class="mono">AiSummaryRepository</span> (<span class="mono">POST /jobs/:jobId/summary</span>) and <span class="mono">ResumeReviewRemoteDataSource</span> (<span class="mono">POST /applications/resume-review</span>).</li>
+            <li><strong>API keys server-side only:</strong> <span class="mono">GROQ_API_KEY</span> stays on the Express backend—zero secrets in the Flutter app.</li>
+            <li><strong>Explicit consent before first use:</strong> Explains exact fields sent; refusal leaves the original job/application flow completely usable.</li>
+            <li><strong>Visible disclosure &amp; fallback:</strong> Every summary displays an <em>AI-generated</em> badge; upstream timeouts or missing keys fall back to a clearly labeled deterministic extract.</li>
+          </ul>
+        </div>
+      </div>
+      <div class="box">
+        <div>
+          <h3>Privacy &amp; Data Safety (`PRIVACY.md`)</h3>
+          <table>
+            <thead>
+              <tr>
+                <th>Data Category</th>
+                <th>Storage</th>
+                <th>Access Control</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Account &amp; Role</td>
+                <td>Firebase Auth &amp; <span class="mono">users</span></td>
+                <td>Server-verified ID token; direct client read/write denied</td>
+              </tr>
+              <tr>
+                <td>Profile &amp; CV Ref</td>
+                <td><span class="mono">jobSeekerProfiles</span></td>
+                <td>Owner + employers with an application from seeker</td>
+              </tr>
+              <tr>
+                <td>GPS Coordinates</td>
+                <td>Not persisted</td>
+                <td>Optional; used only for nearby search query</td>
+              </tr>
+              <tr>
+                <td>Saved Jobs &amp; Alerts</td>
+                <td>Firestore <span class="mono">savedJobs</span> / <span class="mono">notifications</span></td>
+                <td>Strict <span class="mono">request.auth.uid == resource.data.userId</span></td>
+              </tr>
+              <tr>
+                <td>AI Inputs</td>
+                <td>Not stored separately</td>
+                <td>Sent to Groq only after explicit user consent</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>NO SECRETS IN CLIENT BINARY · CONSENT &amp; DISCLOSURE ENFORCED</span>
+    <span>SLIDE 6 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 7: TESTING, SECURITY RULES & CI/CD -->
+<section class="slide">
+  <div class="header">
+    <span class="kicker">Quality Assurance &amp; Automation</span>
+    <span class="speaker">Speaker 4: Natnael Tigistu</span>
+  </div>
+  <div class="content">
+    <h2>Testing, Firestore Security Rules &amp; GitHub Actions CI</h2>
+    <div class="grid-4" style="margin-bottom: 16px;">
+      <div class="box inverted">
+        <div class="stat-num">0</div>
+        <div class="stat-label">flutter analyze --fatal-infos</div>
+      </div>
+      <div class="box">
+        <div class="stat-num">338 / 338</div>
+        <div class="stat-label">Flutter Unit, Widget &amp; Integration</div>
+      </div>
+      <div class="box">
+        <div class="stat-num">74.76%</div>
+        <div class="stat-label">Line Coverage (&ge; 60% Target)</div>
+      </div>
+      <div class="box">
+        <div class="stat-num">85 + 17</div>
+        <div class="stat-label">Backend &amp; Security Rules Tests</div>
+      </div>
+    </div>
+    <div class="grid-2">
+      <div class="box">
+        <h3>Comprehensive Test Coverage</h3>
+        <ul>
+          <li><strong>All 10 active repositories</strong> have success and failure-path tests (network errors, HTTP 401/403/404/422/500, timeouts, malformed JSON, invalid IDs).</li>
+          <li><strong>All main user stories (`US1`–`US7`)</strong> have end-to-end integration tests in <span class="mono">main_stories_integration_test.dart</span>, <span class="mono">applicants_profile_integration_test.dart</span>, and <span class="mono">integration_test/app_flows_test.dart</span>.</li>
+          <li><strong>Firestore security rules (<span class="mono">firestore.rules.test.mjs</span>):</strong> 17 emulator tests verifying allowed owner actions and denied unauthenticated, cross-user, and backend-only writes.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>GitHub Actions CI (`.github/workflows/ci.yml`)</h3>
+        <ul>
+          <li>Triggered automatically on <span class="mono">push</span> (<span class="mono">main</span> &amp; tags) and <span class="mono">pull_request</span>.</li>
+          <li>Pinned to course toolchain <strong>Flutter 3.47.7</strong> (Dart 3.13.5) and <strong>Node.js 20</strong>.</li>
+          <li>Runs <span class="mono">flutter pub get</span>, <span class="mono">flutter analyze --fatal-infos</span>, <span class="mono">flutter test --coverage</span>, and <span class="mono">cd functions &amp;&amp; npm ci &amp;&amp; npm test</span>.</li>
+          <li>Verified with a clean clone into an empty directory before tagging <span class="mono">final</span>.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+  <div class="footer">
+    <span>74.76% LINE COVERAGE · 100% PASSING ON FLUTTER 3.47.7</span>
+    <span>SLIDE 7 / 8</span>
+  </div>
+</section>
+
+<!-- SLIDE 8: RELEASE, PROCESS & RETROSPECTIVE -->
+<section class="slide dark">
+  <div class="header">
+    <span class="kicker">Release Engineering &amp; Team Reflection</span>
+    <span class="speaker">Speaker 4: Natnael Tigistu</span>
+  </div>
+  <div class="content">
+    <h2>Flavours, Signed Release &amp; Key Takeaways</h2>
+    <div class="grid-2">
+      <div class="box">
+        <h3>Two Flavours &amp; Production Release</h3>
+        <ul>
+          <li><strong>Development flavour (<span class="mono">com.smny.job_hub.dev</span>):</strong> Named <em>JobHub Dev</em>, uses Firebase Emulators &amp; local Express server.</li>
+          <li><strong>Production flavour (<span class="mono">com.smny.job_hub</span>):</strong> Named <em>JobHub</em>, uses real Firebase (<span class="mono">jobhub-smny</span>) and Render HTTPS API (<span class="mono">https://jobhub-api-tbr4.onrender.com</span>) with 90s cold-start timeouts.</li>
+          <li><strong>Branding &amp; Signing:</strong> Custom launcher icon, launch splash screen, <span class="mono">version: 1.0.0+1</span>, and release keystore (<span class="mono">key.properties</span> excluded from Git).</li>
+          <li><strong>Deliverable:</strong> Signed production APK attached to GitHub Release on tag <span class="mono">final</span>.</li>
+        </ul>
+      </div>
+      <div class="box">
+        <h3>Team Process &amp; What We Learned</h3>
+        <ul>
+          <li><strong>4 of 4 authored &amp; reviewed PRs:</strong> Every feature PR was peer-reviewed before merging to <span class="mono">main</span>.</li>
+          <li><strong>Contract-first backend integration:</strong> Defining DTOs and repository interfaces early prevented UI/backend drift.</li>
+          <li><strong>Environment guards pay off:</strong> <span class="mono">AppEnvironment.validate()</span> and Gradle <span class="mono">resValues</span> checks caught configuration bugs before release.</li>
+          <li><strong>Next improvements:</strong> Dedicated cloud file storage for CV uploads, push notifications via FCM, and automated Play Store deployment.</li>
+        </ul>
+      </div>
+    </div>
+    <div class="box inverted" style="margin-top: 14px; text-align: center; padding: 12px;">
+      <strong>Thank You · Questions &amp; Live Demo Ready</strong>
+    </div>
+  </div>
+  <div class="footer">
+    <span>JOBHUB · SAMUEL · MELKAMU · YADELEW · NATNAEL</span>
+    <span>SLIDE 8 / 8</span>
+  </div>
+</section>
+
+</body>
+</html>
