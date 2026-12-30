@@ -305,18 +305,14 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
               DropdownButton<double>(
                 value: _selectedRadius,
                 items: const [
-                  DropdownMenuItem(
-                    value: 5,
-                    child: Text('5 km'),
-                  ),
-                  DropdownMenuItem(
-                    value: 10,
-                    child: Text('10 km'),
-                  ),
-                  DropdownMenuItem(
-                    value: 20,
-                    child: Text('20 km'),
-                  ),
+                  DropdownMenuItem(value: 5, child: Text('5 km')),
+                  DropdownMenuItem(value: 10, child: Text('10 km')),
+                  DropdownMenuItem(value: 20, child: Text('20 km')),
+                  DropdownMenuItem(value: 50, child: Text('50 km')),
+                  DropdownMenuItem(value: 100, child: Text('100 km')),
+                  DropdownMenuItem(value: 250, child: Text('250 km')),
+                  DropdownMenuItem(value: 500, child: Text('500 km')),
+                  DropdownMenuItem(value: 1000, child: Text('1000 km')),
                 ],
                 onChanged: (radius) {
                   if (radius != null) {

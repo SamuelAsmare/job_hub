@@ -180,6 +180,29 @@ void main() {
     expect(repository.searchRequests.last[1], isNot(originalRequest[1]));
     expect(repository.searchRequests.last[2], 10);
   });
+
+  testWidgets('supports selecting a search radius up to 1000 km',
+      (tester) async {
+    final repository = _FakeNearbyJobRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          jobRepositoryProvider.overrideWithValue(repository),
+          currentLocationProvider.overrideWith((ref) async => _position()),
+        ],
+        child: const MaterialApp(home: NearbyJobsMapScreen()),
+      ),
+    );
+    await _acceptLocation(tester);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byType(DropdownButton<double>));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('1000 km').last);
+    await tester.pumpAndSettle();
+
+    expect(repository.searchRequests.last[2], 1000);
+  });
 }
 
 class _ThrowingNearbyJobRepository extends _FakeNearbyJobRepository {
