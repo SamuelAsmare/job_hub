@@ -41,6 +41,9 @@ android {
     }
 
     flavorDimensions += "env"
+    buildFeatures {
+        resValues = true
+    }
     productFlavors {
         create("development") {
             dimension = "env"

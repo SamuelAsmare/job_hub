@@ -29,7 +29,7 @@ class AppConstants {
 
   // Network & pagination defaults (for Milestone 2 REST API integration)
   static const int defaultPageSize = 20;
-  static const int networkTimeoutSeconds = 30;
+  static const int networkTimeoutSeconds = 90;
 
   // Local persistence keys (SharedPreferences)
   static const String keyAuthToken = 'job_hub_auth_token';
