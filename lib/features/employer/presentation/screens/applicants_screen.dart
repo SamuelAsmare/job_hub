@@ -1,11 +1,17 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:open_filex/open_filex.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 
 import '../../../../core/router/route_names.dart';
 import '../../../../core/providers/api_client_provider.dart';
 import '../../../applications/presentation/providers/application_provider.dart';
 import '../../../applications/domain/models/application.dart';
+import '../../../applications/data/datasources/application_remote_datasource.dart';
 import '../../../profile/presentation/providers/profile_provider.dart';
 
 class ApplicantsScreen extends ConsumerStatefulWidget {
@@ -25,6 +31,54 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
   Object? _error;
   List<Application> _applications = const [];
   final Map<String, String> _applicantNames = {};
+  String? _downloadingApplicationId;
+
+  Future<void> _downloadCv(
+    Application application, {
+    VoidCallback? onStateChanged,
+  }) async {
+    if (_downloadingApplicationId == application.id) return;
+    setState(() => _downloadingApplicationId = application.id);
+    onStateChanged?.call();
+
+    try {
+      final source = ApplicationRemoteDataSource(ref.read(apiClientProvider));
+      final bytes = await source.downloadCv(application.id);
+      if (bytes.isEmpty) {
+        throw const FormatException('The downloaded CV is empty.');
+      }
+
+      final tempDirectory = await getTemporaryDirectory();
+      final safeId = application.id.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final safeName =
+          application.cvFileName.replaceAll(RegExp(r'[^A-Za-z0-9._-]'), '_');
+      final file = File(p.join(tempDirectory.path, '${safeId}_$safeName'));
+      await file.writeAsBytes(bytes, flush: true);
+
+      final result = await OpenFilex.open(file.path);
+      if (result.type != ResultType.done && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+              content:
+                  Text('Could not open the downloaded CV: ${result.message}')),
+        );
+      }
+    } catch (error) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Could not download this CV: $error')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() {
+          if (_downloadingApplicationId == application.id) {
+            _downloadingApplicationId = null;
+          }
+        });
+        onStateChanged?.call();
+      }
+    }
+  }
 
   @override
   void initState() {
@@ -220,7 +274,12 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                             onTap: () {
                               showDialog<void>(
                                 context: context,
-                                builder: (dialogContext) => AlertDialog(
+                                builder: (dialogContext) => StatefulBuilder(
+                                  builder: (dialogContext, setDialogState) {
+                                    final isDownloading =
+                                        _downloadingApplicationId ==
+                                            application.id;
+                                    return AlertDialog(
                                   title: Text(applicantName),
                                   content: SingleChildScrollView(
                                     child: Column(
@@ -248,6 +307,32 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                     ),
                                   ),
                                   actions: [
+                                    TextButton.icon(
+                                      onPressed: isDownloading
+                                          ? null
+                                          : () => _downloadCv(
+                                                application,
+                                                onStateChanged: () {
+                                                  if (dialogContext.mounted) {
+                                                    setDialogState(() {});
+                                                  }
+                                                },
+                                              ),
+                                      icon: isDownloading
+                                          ? const SizedBox(
+                                              width: 16,
+                                              height: 16,
+                                              child: CircularProgressIndicator(
+                                                strokeWidth: 2,
+                                              ),
+                                            )
+                                          : const Icon(Icons.download),
+                                      label: Text(
+                                        isDownloading
+                                            ? 'Downloading...'
+                                            : 'Download CV',
+                                      ),
+                                    ),
                                     TextButton(
                                       onPressed: () =>
                                           Navigator.pop(dialogContext),
@@ -306,6 +391,8 @@ class _ApplicantsScreenState extends ConsumerState<ApplicantsScreen> {
                                       child: const Text('Accept'),
                                     ),
                                   ],
+                                );
+                                  },
                                 ),
                               );
                             },

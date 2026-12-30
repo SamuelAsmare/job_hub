@@ -1,9 +1,15 @@
 const { describe, it, beforeEach, afterEach } = require('node:test');
 const assert = require('node:assert/strict');
+const { Readable } = require('node:stream');
+const express = require('express');
 const request = require('supertest');
 
 const { admin, auth, firestore: db } = require('../src/config/firebase');
 const app = require('../src/app');
+const { createApplicationsRouter } = require('../src/routes/applications.routes');
+const { createApplicationsController } = require('../src/controllers/applications.controller');
+const { createApplicationsService } = require('../src/services/applications.service');
+const { errorMiddleware } = require('../src/middleware/error.middleware');
 
 class InMemoryFirestore {
   constructor() {
@@ -88,10 +94,13 @@ class InMemoryFirestore {
 
 describe('Applications backend API', () => {
   let mockDb;
+  let mockFiles;
+  let cvApp;
   let originals;
 
   beforeEach(() => {
     mockDb = new InMemoryFirestore();
+    mockFiles = new Map();
     originals = {
       collection: db.collection,
       runTransaction: db.runTransaction,
@@ -107,6 +116,19 @@ describe('Applications backend API', () => {
     db.collection = (name) => mockDb.collection(name);
     db.runTransaction = undefined;
     admin.firestore.FieldValue.serverTimestamp = () => ({ _isServerTimestamp: true });
+
+    const mockBucket = {
+      file: (path) => ({
+        exists: async () => [mockFiles.has(path)],
+        createReadStream: () => Readable.from([mockFiles.get(path) ?? Buffer.alloc(0)]),
+      }),
+    };
+    const cvService = createApplicationsService({ storageBucket: mockBucket });
+    cvApp = express();
+    cvApp.use('/applications', createApplicationsRouter({
+      controller: createApplicationsController(cvService),
+    }));
+    cvApp.use(errorMiddleware);
     auth.verifyIdToken = async (token) => {
       const tokens = {
         'token-seeker-1': { uid: 'seeker_1' },
@@ -138,7 +160,7 @@ describe('Applications backend API', () => {
 
     const first = await request(app).post('/applications')
       .set('Authorization', bearer('seeker-1'))
-      .send({ jobId: 'job_1', cvReference: 'resume.pdf', cvFileName: 'resume.pdf', coverLetter: 'Hello' });
+      .send({ jobId: 'job_1', cvReference: 'cvs/seeker_1/resume.pdf', cvFileName: 'resume.pdf', coverLetter: 'Hello' });
     assert.equal(first.status, 201);
     assert.equal(first.body.success, true);
     assert.equal(first.body.data.applicantId, 'seeker_1');
@@ -153,7 +175,7 @@ describe('Applications backend API', () => {
 
   it('returns 409 for duplicate applications', async () => {
     mockDb.seed('jobs', 'job_1', { id: 'job_1', title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' });
-    const payload = { jobId: 'job_1', cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' };
+    const payload = { jobId: 'job_1', cvReference: 'cvs/seeker_1/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' };
     await request(app).post('/applications').set('Authorization', bearer('seeker-1')).send(payload);
     const duplicate = await request(app).post('/applications').set('Authorization', bearer('seeker-1')).send(payload);
     assert.equal(duplicate.status, 409);
@@ -162,12 +184,12 @@ describe('Applications backend API', () => {
 
   it('returns 404 for missing jobs and 409 for closed jobs', async () => {
     const missing = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
-      .send({ jobId: 'missing', cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
+      .send({ jobId: 'missing', cvReference: 'cvs/seeker_1/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
     assert.equal(missing.status, 404);
 
     mockDb.seed('jobs', 'closed', { id: 'closed', title: 'Closed', companyName: 'Co', employerId: 'emp_1', status: 'closed' });
     const closed = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
-      .send({ jobId: 'closed', cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
+      .send({ jobId: 'closed', cvReference: 'cvs/seeker_1/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
     assert.equal(closed.status, 409);
   });
 
@@ -175,7 +197,7 @@ describe('Applications backend API', () => {
     const job = { title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' };
     mockDb.seed('jobs', 'expired', { ...job, deadline: new Date(Date.now() - 60000).toISOString() });
     mockDb.seed('jobs', 'future', { ...job, deadline: { toDate: () => new Date(Date.now() + 60000) } });
-    const payload = { cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' };
+    const payload = { cvReference: 'cvs/seeker_1/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' };
     const expired = await request(app).post('/applications').set('Authorization', bearer('seeker-1'))
       .send({ ...payload, jobId: 'expired' });
     assert.equal(expired.status, 409);
@@ -195,7 +217,7 @@ describe('Applications backend API', () => {
     });
 
     const employerPost = await request(app).post('/applications').set('Authorization', bearer('emp-1'))
-      .send({ jobId: 'job_1', cvReference: 'cv', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
+      .send({ jobId: 'job_1', cvReference: 'cvs/emp_1/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
     assert.equal(employerPost.status, 403);
 
     const crossSeeker = await request(app).get('/applications/job_1_seeker_1').set('Authorization', bearer('seeker-2'));
@@ -255,5 +277,55 @@ describe('Applications backend API', () => {
     const applicants = await request(app).get('/applications/job/job_1').set('Authorization', bearer('emp-1'));
     assert.equal(applicants.status, 200);
     assert.equal(applicants.body.data.length, 1);
+  });
+
+  it('rejects application creation with an invalid or cross-user cvReference', async () => {
+    mockDb.seed('jobs', 'job_1', { id: 'job_1', title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' });
+
+    const crossUser = await request(app).post('/applications')
+      .set('Authorization', bearer('seeker-1'))
+      .send({ jobId: 'job_1', cvReference: 'cvs/seeker_2/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
+    assert.equal(crossUser.status, 422);
+    assert.equal(crossUser.body.error.code, 'VALIDATION_ERROR');
+
+    const localPath = await request(app).post('/applications')
+      .set('Authorization', bearer('seeker-1'))
+      .send({ jobId: 'job_1', cvReference: '/storage/emulated/0/cv.pdf', cvFileName: 'cv.pdf', coverLetter: 'Hi' });
+    assert.equal(localPath.status, 422);
+    assert.equal(localPath.body.error.code, 'VALIDATION_ERROR');
+  });
+
+  it('streams applicant CV only to the owning employer and enforces 403/404', async () => {
+    mockDb.seed('jobs', 'job_1', { id: 'job_1', title: 'Job', companyName: 'Co', employerId: 'emp_1', status: 'open' });
+    mockDb.seed('applications', 'job_1_seeker_1', {
+      id: 'job_1_seeker_1', jobId: 'job_1', jobTitle: 'Job', companyName: 'Co',
+      applicantId: 'seeker_1', employerId: 'emp_1',
+      cvReference: 'cvs/seeker_1/abebe_cv.pdf', cvFileName: 'abebe_cv.pdf',
+      coverLetter: 'Hi', appliedAt: '2026-12-20T00:00:00.000Z', status: 'pending',
+    });
+    mockFiles.set('cvs/seeker_1/abebe_cv.pdf', Buffer.from('%PDF-1.4 sample'));
+
+    const ok = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+      .set('Authorization', bearer('emp-1'));
+    assert.equal(ok.status, 200);
+    assert.equal(ok.headers['content-type'], 'application/pdf');
+    assert.equal(ok.headers['x-content-type-options'], 'nosniff');
+    assert.equal(ok.headers['cache-control'], 'private, no-store');
+    assert.match(ok.headers['content-disposition'], /attachment; filename="abebe_cv\.pdf"/);
+    assert.equal(Buffer.from(ok.body).toString(), '%PDF-1.4 sample');
+
+    const otherEmployer = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+      .set('Authorization', bearer('emp-2'));
+    assert.equal(otherEmployer.status, 403);
+
+    const seeker = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+      .set('Authorization', bearer('seeker-1'));
+    assert.equal(seeker.status, 403);
+
+    mockFiles.delete('cvs/seeker_1/abebe_cv.pdf');
+    const missingFile = await request(cvApp).get('/applications/job_1_seeker_1/cv')
+      .set('Authorization', bearer('emp-1'));
+    assert.equal(missingFile.status, 404);
+    assert.equal(missingFile.body.error.code, 'CV_NOT_FOUND');
   });
 });

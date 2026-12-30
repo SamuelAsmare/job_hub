@@ -13,13 +13,19 @@ class NotificationIndicator extends ConsumerWidget {
     final items =
         ref.watch(liveNotificationsProvider).asData?.value ?? const [];
     final unread = items.where((item) => !item.isRead).length;
+    final colors = Theme.of(context).colorScheme;
     return IconButton(
       tooltip: unread == 0 ? 'Notifications' : 'Notifications, $unread unread',
       onPressed: () => context.push(RouteNames.notifications),
       icon: Badge(
         isLabelVisible: unread > 0,
         label: Text(unread > 99 ? '99+' : '$unread'),
-        child: const Icon(Icons.notifications_outlined),
+        backgroundColor: colors.error,
+        textColor: colors.onError,
+        child: Icon(
+          unread > 0 ? Icons.notifications_active : Icons.notifications_outlined,
+          color: unread > 0 ? colors.primary : null,
+        ),
       ),
     );
   }

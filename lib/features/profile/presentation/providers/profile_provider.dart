@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../authentication/presentation/providers/auth_provider.dart';
 import '../../data/datasources/profile_remote_data_source.dart';
+import '../../data/datasources/cv_storage_data_source.dart';
 import '../../data/repositories/job_seeker_profile_repository_impl.dart';
 import '../../domain/models/job_seeker_profile.dart';
 import '../../domain/repositories/job_seeker_profile_repository.dart';
@@ -12,6 +13,10 @@ final profileRemoteDataSourceProvider =
   return ProfileRemoteDataSource(
     ref.watch(apiClientProvider),
   );
+});
+
+final cvStorageDataSourceProvider = Provider<CvStorageDataSource>((ref) {
+  return CvStorageDataSource();
 });
 
 final jobSeekerProfileRepositoryProvider =

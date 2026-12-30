@@ -299,7 +299,7 @@ void main() {
         userId: 'seeker_1',
         bio: 'Mobile engineer',
         skills: ['Dart', 'Flutter'],
-        cvUrl: 'https://example.com/abebe_cv.pdf',
+        cvUrl: 'cvs/seeker_1/abebe_cv.pdf',
       );
 
       await tester.pumpWidget(

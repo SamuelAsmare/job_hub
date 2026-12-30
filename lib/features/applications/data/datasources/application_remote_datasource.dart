@@ -31,6 +31,12 @@ class ApplicationRemoteDataSource {
     }
   }
 
+  Future<List<int>> downloadCv(String applicationId) {
+    return _apiClient.getBytes(
+      'applications/${Uri.encodeComponent(applicationId)}/cv',
+    );
+  }
+
   Future<List<Application>> getApplicationsByJob(String jobId) async {
     final response = await _apiClient.get<List<Application>>(
       'applications/job/${Uri.encodeComponent(jobId)}',

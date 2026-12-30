@@ -46,7 +46,7 @@ void main() {
             (ref) async => const JobSeekerProfile(
               userId: 'seeker_1',
               bio: 'Flutter engineer',
-              cvUrl: '/storage/emulated/0/Download/abebe_cv.pdf',
+              cvUrl: 'cvs/seeker_1/abebe_cv.pdf',
             ),
           ),
         ],

@@ -33,8 +33,29 @@ function serializeApplication(doc) {
 function createApplicationsService({
   firestore = defaultFirestore,
   FieldValue = admin.firestore.FieldValue,
+  storageBucket,
 } = {}) {
+  function getStorageBucket() {
+    return storageBucket || admin.storage().bucket(
+      process.env.FIREBASE_STORAGE_BUCKET || 'jobhub-smny.firebasestorage.app',
+    );
+  }
+
   async function createApplication(uid, payload) {
+    const expectedPrefix = `cvs/${uid}/`;
+    if (
+      typeof payload.cvReference !== 'string' ||
+      !payload.cvReference.startsWith(expectedPrefix) ||
+      payload.cvReference.length <= expectedPrefix.length ||
+      payload.cvReference.includes('..')
+    ) {
+      throw new HttpError(
+        422,
+        'VALIDATION_ERROR',
+        'cvReference must reference an uploaded CV for the applicant.',
+      );
+    }
+
     const jobRef = firestore.collection('jobs').doc(payload.jobId);
     const jobDoc = await jobRef.get();
     if (!jobDoc.exists) {
@@ -181,6 +202,28 @@ function createApplicationsService({
     return snap.docs.map(serializeApplication);
   }
 
+  async function getCvFile(uid, role, applicationId) {
+    const application = await getApplicationById(uid, role, applicationId);
+    const expectedPrefix = `cvs/${application.applicantId}/`;
+    if (!application.cvReference?.startsWith(expectedPrefix)) {
+      throw new HttpError(404, 'CV_NOT_FOUND', 'The applicant CV is not available.');
+    }
+
+    const file = getStorageBucket().file(application.cvReference);
+    const [exists] = await file.exists();
+    if (!exists) {
+      throw new HttpError(404, 'CV_NOT_FOUND', 'The applicant CV is not available.');
+    }
+
+    return {
+      file,
+      fileName: application.cvFileName,
+      contentType: application.cvFileName.toLowerCase().endsWith('.pdf')
+        ? 'application/pdf'
+        : 'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
+    };
+  }
+
   async function updateApplicationStatus(uid, applicationId, payload) {
     const ref = firestore.collection('applications').doc(applicationId);
     const doc = await ref.get();
@@ -230,6 +273,7 @@ function createApplicationsService({
     getApplicationsByApplicant,
     getApplicationById,
     getApplicationsByJob,
+    getCvFile,
     updateApplicationStatus,
   };
 }
