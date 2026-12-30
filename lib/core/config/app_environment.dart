@@ -13,6 +13,8 @@ abstract final class AppEnvironment {
   static const _firebaseEmulatorHost =
       String.fromEnvironment('FIREBASE_EMULATOR_HOST');
 
+  static const productionApiBaseUrl = 'https://jobhub-api-tbr4.onrender.com';
+
   static bool get isDevelopment => name == 'development';
 
   static String get apiBaseUrl {
@@ -20,10 +22,7 @@ abstract final class AppEnvironment {
     if (isDevelopment) {
       return 'http://10.0.2.2:5001/jobhub-smny/us-central1/api';
     }
-    throw StateError(
-      'Production API_BASE_URL is not configured. '
-      'Pass --dart-define=API_BASE_URL=<production API URL>.',
-    );
+    return productionApiBaseUrl;
   }
 
   static String get firebaseEmulatorHost {

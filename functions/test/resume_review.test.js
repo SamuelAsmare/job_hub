@@ -155,3 +155,59 @@ test('Groq provider failures are returned without exposing provider details', as
     },
   );
 });
+
+test('Groq token or quota limit returns 429 with clear message even in production', async () => {
+  const prevEnv = process.env.NODE_ENV;
+  process.env.NODE_ENV = 'production';
+  try {
+    const service = createResumeReviewService({
+      apiKey: 'test-key-not-a-real-credential',
+      fetchImpl: async () => ({
+        ok: false,
+        status: 429,
+        json: async () => ({
+          error: {
+            code: 'rate_limit_exceeded',
+            message: 'Rate limit reached for tokens per minute',
+          },
+        }),
+      }),
+    });
+
+    const response = await request(createTestApp({ service }))
+      .post('/applications/resume-review')
+      .send({ resumeText: 'Resume text', consent: true });
+
+    assert.equal(response.status, 429);
+    assert.equal(response.body.error.code, 'AI_REVIEW_QUOTA_EXCEEDED');
+    assert.match(response.body.error.message, /token limit or quota/i);
+  } finally {
+    process.env.NODE_ENV = prevEnv;
+  }
+});
+
+test('Groq response wrapped in markdown json fences parses cleanly', async () => {
+  const service = createResumeReviewService({
+    apiKey: 'test-key-not-a-real-credential',
+    fetchImpl: async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        choices: [
+          {
+            message: {
+              content: `\`\`\`json\n${JSON.stringify(validReview)}\n\`\`\``,
+            },
+          },
+        ],
+      }),
+    }),
+  });
+
+  const result = await service.reviewResume({
+    resumeText: 'Resume text',
+    jobTitle: '',
+    jobDescription: '',
+  });
+  assert.deepEqual(result, validReview);
+});

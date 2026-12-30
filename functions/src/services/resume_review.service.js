@@ -9,15 +9,22 @@ function isStringArray(value) {
     value.every((item) => typeof item === 'string' && item.trim().length > 0);
 }
 
+function stripCodeFences(content) {
+  const trimmed = content.trim();
+  const match = /^```(?:json)?\s*([\s\S]*?)\s*```$/i.exec(trimmed);
+  return match ? match[1].trim() : trimmed;
+}
+
 function parseReview(content) {
   let review;
   try {
-    review = JSON.parse(content);
+    review = JSON.parse(stripCodeFences(content));
   } catch {
     throw new HttpError(
       502,
       'AI_REVIEW_INVALID_RESPONSE',
       'The AI provider returned an invalid review. Please try again.',
+      { expose: true },
     );
   }
 
@@ -33,6 +40,7 @@ function parseReview(content) {
       502,
       'AI_REVIEW_INVALID_RESPONSE',
       'The AI provider returned an incomplete review. Please try again.',
+      { expose: true },
     );
   }
 
@@ -65,6 +73,7 @@ function createResumeReviewService({
           503,
           'AI_REVIEW_NOT_CONFIGURED',
           'Resume review is not configured. Set GROQ_API_KEY in the Functions environment.',
+          { expose: true },
         );
       }
 
@@ -73,6 +82,7 @@ function createResumeReviewService({
           503,
           'AI_REVIEW_UNAVAILABLE',
           'Resume review is unavailable on this server.',
+          { expose: true },
         );
       }
 
@@ -112,16 +122,54 @@ function createResumeReviewService({
           502,
           'AI_REVIEW_PROVIDER_UNAVAILABLE',
           'Could not reach the AI review provider. Check the connection and try again.',
+          { expose: true },
         );
       }
 
       if (!response.ok) {
+        const errorBody = await response.json().catch(() => null);
+        const providerCode = String(errorBody?.error?.code ?? '');
+        const providerMessage = String(errorBody?.error?.message ?? '');
+        const combined = `${providerCode} ${providerMessage}`;
+
+        if (
+          response.status === 429 ||
+          response.status === 402 ||
+          /token|quota|rate_limit|insufficient_quota|too large/i.test(combined)
+        ) {
+          throw new HttpError(
+            429,
+            'AI_REVIEW_QUOTA_EXCEEDED',
+            'AI token limit or quota reached. Please try again shortly or use a shorter resume.',
+            { expose: true },
+          );
+        }
+
+        if (
+          response.status === 400 &&
+          /context_length|max_tokens|too long|reduce the length/i.test(combined)
+        ) {
+          throw new HttpError(
+            400,
+            'AI_REVIEW_INPUT_TOO_LONG',
+            'Your resume or job description exceeds the AI token limit. Try a shorter resume.',
+          );
+        }
+
+        if (response.status === 401 || response.status === 403) {
+          throw new HttpError(
+            502,
+            'AI_REVIEW_PROVIDER_ERROR',
+            'The AI provider API key is invalid or unauthorized.',
+            { expose: true },
+          );
+        }
+
         throw new HttpError(
           502,
           'AI_REVIEW_PROVIDER_ERROR',
-          response.status === 429
-            ? 'The AI review service is busy. Please try again shortly.'
-            : 'The AI review provider could not complete the request.',
+          'The AI review provider could not complete the request.',
+          { expose: true },
         );
       }
 
@@ -133,6 +181,7 @@ function createResumeReviewService({
           502,
           'AI_REVIEW_INVALID_RESPONSE',
           'The AI provider returned an invalid response. Please try again.',
+          { expose: true },
         );
       }
 
@@ -142,6 +191,7 @@ function createResumeReviewService({
           502,
           'AI_REVIEW_INVALID_RESPONSE',
           'The AI provider returned an incomplete response. Please try again.',
+          { expose: true },
         );
       }
 

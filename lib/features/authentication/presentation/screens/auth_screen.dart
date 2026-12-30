@@ -129,6 +129,7 @@ class _AuthScreenState extends ConsumerState<AuthScreen> {
     return Scaffold(
       appBar: AppBar(
         leading: IconButton(
+          tooltip: 'Back',
           onPressed: widget.onBack,
           icon: const Icon(Icons.arrow_back),
         ),

@@ -4,19 +4,31 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:job_hub/core/providers/app_providers.dart' as app;
+import 'package:job_hub/features/applications/domain/models/application.dart';
+import 'package:job_hub/features/applications/domain/repositories/application_repository.dart';
+import 'package:job_hub/features/applications/presentation/providers/application_provider.dart';
+import 'package:job_hub/features/applications/presentation/screens/apply_job_screen.dart';
 import 'package:job_hub/features/authentication/domain/models/user.dart';
 import 'package:job_hub/features/authentication/domain/repositories/auth_repository.dart';
 import 'package:job_hub/features/authentication/presentation/providers/auth_provider.dart';
 import 'package:job_hub/features/employer/domain/models/employer_profile.dart';
 import 'package:job_hub/features/employer/domain/repositories/employer_repository.dart';
 import 'package:job_hub/features/employer/presentation/providers/employer_provider.dart';
+import 'package:job_hub/features/jobs/domain/models/ai_job_summary.dart';
 import 'package:job_hub/features/jobs/domain/models/job.dart';
+import 'package:job_hub/features/jobs/domain/repositories/ai_summary_repository.dart';
 import 'package:job_hub/features/jobs/domain/repositories/job_repository.dart';
+import 'package:job_hub/features/jobs/presentation/providers/ai_summary_provider.dart';
 import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
+import 'package:job_hub/features/jobs/presentation/screens/job_details_screen.dart';
 import 'package:job_hub/features/notifications/data/repositories/notification_repository_impl.dart';
 import 'package:job_hub/features/notifications/presentation/providers/notification_provider.dart';
+import 'package:job_hub/features/notifications/presentation/screens/notifications_screen.dart';
+import 'package:job_hub/features/profile/domain/models/job_seeker_profile.dart';
+import 'package:job_hub/features/profile/presentation/providers/profile_provider.dart';
 import 'package:job_hub/features/saved_jobs/data/repositories/saved_job_repository_impl.dart';
 import 'package:job_hub/features/saved_jobs/presentation/providers/saved_job_provider.dart';
+import 'package:job_hub/features/saved_jobs/presentation/screens/saved_jobs_screen.dart';
 import 'package:job_hub/main.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -134,6 +146,66 @@ class _FakeEmployerRepository implements EmployerRepository {
   Future<void> updateVacancy(Job vacancy, {String? status}) async {}
 }
 
+class _FakeApplicationRepository implements ApplicationRepository {
+  final List<Application> submitted = [];
+
+  @override
+  Future<void> submitApplication(Application application) async {
+    submitted.add(application);
+  }
+
+  @override
+  Future<List<Application>> getApplications() async => submitted;
+
+  @override
+  Future<Application?> getApplicationById(String id) async {
+    for (final appItem in submitted) {
+      if (appItem.id == id) return appItem;
+    }
+    return null;
+  }
+
+  @override
+  Future<List<Application>> getApplicationsByApplicant(
+    String applicantId,
+  ) async =>
+      submitted.where((a) => a.applicantId == applicantId).toList();
+
+  @override
+  Future<List<Application>> getApplicationsByJob(String jobId) async =>
+      submitted.where((a) => a.jobId == jobId).toList();
+
+  @override
+  Future<Application> updateApplicationStatus(
+    String applicationId,
+    ApplicationStatus status, {
+    String? employerFeedback,
+  }) async {
+    return submitted.first;
+  }
+
+  @override
+  Future<bool> hasAlreadyApplied(String jobId, String applicantId) async =>
+      submitted.any((a) => a.jobId == jobId && a.applicantId == applicantId);
+}
+
+class _FakeAiSummaryRepository implements AiSummaryRepository {
+  @override
+  Future<AiJobSummary> summarize({
+    required String jobId,
+    required String title,
+    required String description,
+    required List<String> requirements,
+  }) async {
+    return const AiJobSummary(
+      overview: 'Build mobile apps with Flutter and Riverpod.',
+      keyRequirements: ['3+ years Flutter experience'],
+      skills: ['Dart', 'Flutter', 'Riverpod'],
+      usedFallback: false,
+    );
+  }
+}
+
 void main() {
   final sampleJob = Job(
     id: 'job_1',
@@ -214,6 +286,58 @@ void main() {
       expect(find.text('Senior Flutter Engineer'), findsWidgets);
     });
 
+    testWidgets('US4: Job Seeker submits an application with saved CV',
+        (tester) async {
+      final applicationRepo = _FakeApplicationRepository();
+      const seekerUser = User(
+        id: 'seeker_1',
+        fullName: 'Abebe Kebede',
+        email: 'abebe@example.com',
+        role: UserRole.jobSeeker,
+      );
+      const seekerProfile = JobSeekerProfile(
+        userId: 'seeker_1',
+        bio: 'Mobile engineer',
+        skills: ['Dart', 'Flutter'],
+        cvUrl: 'https://example.com/abebe_cv.pdf',
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authRepositoryProvider
+                .overrideWithValue(_FakeAuthRepository(seekerUser)),
+            profileProvider.overrideWith((ref) async => seekerProfile),
+            applicationRepositoryProvider.overrideWithValue(applicationRepo),
+          ],
+          child: MaterialApp(
+            home: ApplyJobScreen(
+              job: sampleJob,
+              applicantId: 'seeker_1',
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'I have 3 years of Flutter experience.',
+      );
+      final applyButton = find.text('Submit Application');
+      await tester.ensureVisible(applyButton);
+      await tester.tap(applyButton);
+      await tester.pumpAndSettle();
+
+      expect(applicationRepo.submitted, hasLength(1));
+      expect(applicationRepo.submitted.first.jobId, 'job_1');
+      expect(applicationRepo.submitted.first.applicantId, 'seeker_1');
+      expect(
+        applicationRepo.submitted.first.coverLetter,
+        'I have 3 years of Flutter experience.',
+      );
+    });
+
     testWidgets('US5: Employer session loads EmployerDashboardScreen vacancies',
         (tester) async {
       final firestore = FakeFirebaseFirestore();
@@ -255,6 +379,101 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('Senior Flutter Engineer'), findsWidgets);
+    });
+
+    testWidgets('US7: Job Seeker views saved jobs and notifications from Firestore',
+        (tester) async {
+      final firestore = FakeFirebaseFirestore();
+      await firestore.collection('savedJobs').doc('seeker_1_job_1').set({
+        'id': 'seeker_1_job_1',
+        'userId': 'seeker_1',
+        'jobId': 'job_1',
+        'savedAt': Timestamp.fromDate(DateTime(2026, 12, 21)),
+      });
+      await firestore.collection('notifications').doc('notif_1').set({
+        'id': 'notif_1',
+        'userId': 'seeker_1',
+        'title': 'Application Shortlisted',
+        'message': 'Addis Tech shortlisted your application.',
+        'type': 'application_status',
+        'isRead': false,
+        'createdAt': Timestamp.fromDate(DateTime(2026, 12, 21)),
+      });
+
+      final container = ProviderContainer(
+        overrides: [
+          app.currentUserIdProvider.overrideWithValue('seeker_1'),
+          jobRepositoryProvider.overrideWithValue(
+            _FakeJobRepository([sampleJob]),
+          ),
+          savedJobRepositoryProvider.overrideWithValue(
+            SavedJobRepositoryImpl(firestore: firestore),
+          ),
+          notificationRepositoryProvider.overrideWithValue(
+            NotificationRepositoryImpl(firestore: firestore),
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      container.read(app.appSessionProvider.notifier).signIn(
+            userId: 'seeker_1',
+            role: app.UserRole.jobSeeker,
+          );
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: SavedJobsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Senior Flutter Engineer'), findsOneWidget);
+      expect(find.text('Addis Tech'), findsOneWidget);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const MaterialApp(home: NotificationsScreen()),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Application Shortlisted'), findsOneWidget);
+    });
+
+    testWidgets('US3: Job Details generates AI summary after user consent',
+        (tester) async {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            jobRepositoryProvider.overrideWithValue(
+              _FakeJobRepository([sampleJob]),
+            ),
+            aiSummaryRepositoryProvider
+                .overrideWithValue(_FakeAiSummaryRepository()),
+            savedJobRepositoryProvider.overrideWithValue(
+              SavedJobRepositoryImpl(firestore: FakeFirebaseFirestore()),
+            ),
+          ],
+          child: MaterialApp(
+            home: JobDetailsScreen(jobId: sampleJob.id),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final generateBtn = find.text('Generate');
+      await tester.ensureVisible(generateBtn);
+      await tester.tap(generateBtn);
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Continue'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('Build mobile apps with Flutter and Riverpod.'),
+        findsOneWidget,
+      );
     });
   });
 }

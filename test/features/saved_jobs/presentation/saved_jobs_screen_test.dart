@@ -2,7 +2,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:job_hub/core/providers/app_providers.dart' as app_providers;
+import 'package:job_hub/features/jobs/domain/models/job.dart';
+import 'package:job_hub/features/jobs/presentation/providers/job_provider.dart';
 import 'package:job_hub/features/saved_jobs/domain/models/saved_job.dart';
 import 'package:job_hub/features/saved_jobs/domain/repositories/saved_job_repository.dart';
 import 'package:job_hub/features/saved_jobs/presentation/providers/saved_job_provider.dart';
@@ -181,6 +184,69 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Unable to load saved jobs'), findsOneWidget);
       expect(find.text('Try Again'), findsOneWidget);
+    });
+
+    testWidgets(
+        'renders loaded job details and navigates to job details on tap',
+        (tester) async {
+      final savedJob = SavedJob(
+        id: 'saved_001',
+        userId: 'user_001',
+        jobId: 'job_001',
+        savedAt: DateTime(2026, 11, 20),
+      );
+      final job = Job(
+        id: 'job_001',
+        title: 'Senior Flutter Engineer',
+        companyName: 'EthioTech',
+        location: 'Addis Ababa',
+        description: 'Build mobile apps',
+        requirements: const ['Flutter'],
+        employmentType: 'Full-time',
+        salary: '45,000 ETB',
+        postedAt: DateTime(2026, 11, 18),
+        employerId: 'emp_001',
+      );
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, state) => const SavedJobsScreen(),
+          ),
+          GoRoute(
+            path: '/jobs/:jobId',
+            builder: (context, state) => Scaffold(
+              body: Text('Details for ${state.pathParameters['jobId']}'),
+            ),
+          ),
+        ],
+      );
+
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            savedJobRepositoryProvider.overrideWithValue(
+              InMemorySavedJobRepository(initialJobs: [savedJob]),
+            ),
+            app_providers.currentUserIdProvider.overrideWithValue('user_001'),
+            jobByIdProvider('job_001').overrideWith((ref) async => job),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Senior Flutter Engineer'), findsOneWidget);
+      expect(find.text('EthioTech'), findsOneWidget);
+      expect(find.text('Addis Ababa'), findsOneWidget);
+      expect(find.text('Full-time'), findsOneWidget);
+      expect(find.text('45,000 ETB'), findsOneWidget);
+      expect(find.text('View details'), findsOneWidget);
+
+      await tester.tap(find.byType(SavedJobCard));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Details for job_001'), findsOneWidget);
     });
   });
 }

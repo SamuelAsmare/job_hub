@@ -36,6 +36,11 @@ class AuthFirebaseDataSource {
     );
 
     await credential.user?.updateDisplayName(fullName.trim());
+    try {
+      await credential.user?.sendEmailVerification();
+    } catch (_) {
+      // Do not fail registration if verification email delivery is unavailable.
+    }
   }
 
   Future<void> logout() {

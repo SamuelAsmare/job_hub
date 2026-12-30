@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:convert';
+
 import 'package:firebase_auth/firebase_auth.dart' as firebase;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/errors/api_exception.dart';
 import '../../../../core/providers/api_client_provider.dart';
@@ -40,6 +44,64 @@ final authRepositoryProvider = Provider<AuthRepository>((ref) {
     ref.watch(apiClientProvider),
   );
 });
+
+const _cachedAuthUserKey = 'job_hub_cached_auth_user';
+
+/// Optional initial authenticated user injected at startup from local cache.
+final initialAuthUserProvider = Provider<User?>((ref) => null);
+
+Future<void> saveCachedAuthUser(User user) async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString(
+      _cachedAuthUserKey,
+      jsonEncode({
+        'id': user.id,
+        'fullName': user.fullName,
+        'email': user.email,
+        'role': user.role.name,
+        'profileImage': user.profileImage,
+      }),
+    );
+  } catch (_) {}
+}
+
+Future<User?> readCachedAuthUser() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    final raw = prefs.getString(_cachedAuthUserKey);
+    if (raw == null || raw.trim().isEmpty) return null;
+    final json = Map<String, dynamic>.from(jsonDecode(raw) as Map);
+    final role = switch (json['role']) {
+      'jobSeeker' => UserRole.jobSeeker,
+      'employer' => UserRole.employer,
+      _ => null,
+    };
+    if (role == null) return null;
+    final id = json['id'] as String?;
+    final fullName = json['fullName'] as String?;
+    final email = json['email'] as String?;
+    if (id == null || id.trim().isEmpty || fullName == null || email == null) {
+      return null;
+    }
+    return User(
+      id: id,
+      fullName: fullName,
+      email: email,
+      role: role,
+      profileImage: json['profileImage'] as String?,
+    );
+  } catch (_) {
+    return null;
+  }
+}
+
+Future<void> clearCachedAuthUser() async {
+  try {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove(_cachedAuthUserKey);
+  } catch (_) {}
+}
 
 /// Authentication state.
 class AuthState {
@@ -83,7 +145,29 @@ class AuthController extends Notifier<AuthState> {
 
   @override
   AuthState build() {
+    final initialUser = ref.read(initialAuthUserProvider);
+    if (initialUser != null && initialUser.id.trim().isNotEmpty) {
+      return AuthState(user: initialUser);
+    }
     return const AuthState();
+  }
+
+  /// Refreshes the persisted Firebase session against `/auth/me`.
+  Future<void> restoreSession() async {
+    try {
+      final user = await _repository.getCurrentUser();
+      if (user == null || user.id.trim().isEmpty) {
+        unawaited(clearCachedAuthUser());
+        ref.read(app.appSessionProvider.notifier).signOut();
+        state = const AuthState();
+        return;
+      }
+      unawaited(saveCachedAuthUser(user));
+      _syncAppSession(user);
+      state = AuthState(user: user);
+    } catch (_) {
+      // Keep any cached session active if the backend is temporarily unreachable.
+    }
   }
 
   void clearError() {
@@ -122,6 +206,7 @@ class AuthController extends Notifier<AuthState> {
         return false;
       }
 
+      unawaited(saveCachedAuthUser(user));
       _syncAppSession(user);
       state = AuthState(user: user);
       return true;
@@ -173,6 +258,7 @@ class AuthController extends Notifier<AuthState> {
         return false;
       }
 
+      unawaited(saveCachedAuthUser(user));
       _syncAppSession(user);
       state = AuthState(user: user);
       return true;
@@ -192,6 +278,7 @@ class AuthController extends Notifier<AuthState> {
 
     try {
       await _repository.logout();
+      unawaited(clearCachedAuthUser());
       ref.read(app.appSessionProvider.notifier).signOut();
       state = const AuthState();
     } catch (_) {

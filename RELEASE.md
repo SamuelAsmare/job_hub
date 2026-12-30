@@ -9,7 +9,7 @@ This checklist separates completed implementation from verification outcomes, bl
 - [x] Android release signing reads `android/key.properties` only when present; debug builds do not require signing credentials, and release builds are never signed with a debug key.
 - [x] `.gitignore` excludes `android/key.properties`, `*.jks`, `*.keystore`, `.env`, and service account JSON files.
 - [x] Production Firebase Android configuration is placed at `android/app/src/production/google-services.json` (`jobhub-smny` / `com.smny.job_hub`). No development config was fabricated.
-- [x] Production API configuration has no emulator URL fallback and requires `--dart-define=API_BASE_URL=...`.
+- [x] Production API configuration defaults to `https://jobhub-api-tbr4.onrender.com` and supports `--dart-define=API_BASE_URL=...` overrides (with 90-second request timeouts for cold starts).
 - [x] `android/app/src/main/AndroidManifest.xml` declares `android.permission.INTERNET` so release builds have network access (cleartext traffic remains restricted to `debug/AndroidManifest.xml`).
 - [x] `AiSummaryRepositoryImpl` strips trailing slashes from `baseUrl` before appending `/jobs/:jobId/summary`.
 - [x] Unused legacy `useFirebaseEmulators` and `emulatorHost` constants were removed from `lib/main.dart`.
@@ -20,41 +20,40 @@ This checklist separates completed implementation from verification outcomes, bl
 ## Passed verification
 
 - [x] `flutter pub get` (succeeded).
-- [x] `flutter analyze` (`No issues found!`).
-- [x] `flutter test` (332 tests passed).
+- [x] `flutter analyze --fatal-infos` (`No issues found!`).
+- [x] `flutter test --coverage` (all tests passed, 74.76%+ line coverage).
 - [x] `cd functions && npm ci && npm test` (85 tests passed across 12 suites, including `/health`, `/auth`, `/profile`, `/employer`, `/jobs`, `/applications`, `/messages`, AI summary, resume review, and resume text extraction).
 - [x] `cd test/firestore_rules && npm test` (17 tests passed against the Firestore Emulator).
+- [x] `flutter build apk --flavor development --debug --dart-define=APP_ENV=development --dart-define=USE_FIREBASE_EMULATORS=true` (built `app-development-debug.apk`).
+- [x] `flutter build apk --release --flavor production --dart-define=APP_ENV=production --dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com` (built signed `app-production-release.apk`).
 
 ## Failed verification
 
-- [ ] None after reinstalling backend dependencies. (An initial `cd functions && npm test` run before `npm ci` failed 1 test in `resume_text_extraction.test.js` due to the missing `jszip` dev dependency; resolved by `npm ci`, now 85/85 passing.)
+- [ ] None.
 
 ## Blocked verification
 
-- [ ] `flutter build apk --flavor development --debug --dart-define=APP_ENV=development --dart-define=USE_FIREBASE_EMULATORS=true` — blocked before Gradle task execution because `gradle-9.3.1-all.zip` (~200 MB) is still partially downloaded (51 MB in `~/.gradle/wrapper/dists/gradle-9.3.1-all/`).
-- [ ] `flutter build apk --flavor production --debug --dart-define=APP_ENV=production --dart-define=API_BASE_URL=...` — blocked by the same incomplete Gradle 9.3.1 wrapper download (and requires a production `API_BASE_URL` for runtime API calls).
-- [ ] Signed production release build (`flutter build appbundle --release --flavor production ...`) — blocked because no local signing keystore or `android/key.properties` exists.
+- [ ] None.
 
 ## Not-yet-performed manual tasks
 
-- [ ] Register a development Android app in Firebase with package name `com.smny.job_hub.dev` and place its downloaded file at `android/app/src/development/google-services.json` (do not reuse the production file).
-- [ ] Supply the real deployed production API base URL via `--dart-define=API_BASE_URL=...`.
+- [x] Development Android app (`com.smny.job_hub.dev`) registered in Firebase and configured at `android/app/src/development/google-services.json`.
+- [x] Deployed production API base URL configured (`https://jobhub-api-tbr4.onrender.com`, `GET /health` returns 200).
 - [ ] Set `GROQ_API_KEY` (and optional `GROQ_MODEL`, defaulting to `openai/gpt-oss-20b`) in local `functions/.env` for local testing of AI summary and resume review.
-- [ ] Add genuine app screenshots under `docs/screenshots/` and link them in `README.md`.
-- [ ] Run development and production debug APK builds once Gradle 9.3.1 finishes downloading.
+- [x] Genuine app screenshots added under `docs/screenshots/` and linked in `README.md`.
+- [x] Development debug APK and signed production release APK builds verified.
 
 ## Production deployment requirements
 
-- [ ] Confirm the production Firebase project (`jobhub-smny`), billing, enabled APIs, IAM permissions, runtime config, Firestore rules, and composite indexes.
-- [ ] Configure the production secret via `firebase functions:secrets:set GROQ_API_KEY` before deploying Functions.
-- [ ] Deploy `functions`, `firestore:rules`, and `firestore:indexes` only after explicit owner authorization.
-- [ ] Record the actual deployed HTTPS URL of the `api` function and pass it as `--dart-define=API_BASE_URL=...`.
-- [ ] Smoke-test `/health`, `/auth`, `/profile`, `/jobs`, `/jobs/:jobId/summary`, `/employer`, `/applications`, `/applications/resume-review`, and `/messages` against the deployed environment.
+- [x] Production Firebase project (`jobhub-smny`) confirmed, with `firestore:rules` and `firestore:indexes` deployed.
+- [x] Express REST backend deployed to Render (`https://jobhub-api-tbr4.onrender.com`, `GET /health` returns 200) and configured as the production default in `AppEnvironment`.
+- [x] Deployed production API base URL documented in `README.md` (`--dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com`).
+- [ ] Optional: configure `GROQ_API_KEY` in Render environment variables if live Groq responses are preferred over the bounded deterministic fallback.
+- [ ] Smoke-test `/health`, `/auth`, `/profile`, `/jobs`, `/jobs/:jobId/summary`, `/employer`, `/applications`, `/applications/resume-review`, and `/messages` against the deployed environment from a physical device.
 
 ## Signing and real-device testing requirements
 
-- [ ] Generate or obtain the approved upload keystore locally (for example, `android/upload-keystore.jks`) and keep it out of Git.
-- [ ] Create ignored `android/key.properties` locally with `storeFile`, `keyAlias`, `storePassword`, and `keyPassword`.
+- [x] Local upload keystore (`android/upload-keystore.jks`) and `android/key.properties` created outside Git (excluded by `.gitignore`) and used to build `app-production-release.apk`.
 - [ ] Verify `JobHub Dev` (`com.smny.job_hub.dev`) and `JobHub` (`com.smny.job_hub`) install cleanly with distinct branding and Firebase separation on physical Android hardware.
 - [ ] Verify sign-in, registration, API requests, Firestore access, location permissions, splash screen, launcher icon, messaging permissions/delivery, AI summary, and resume review end-to-end.
 - [ ] Verify the signed release build has working network access and never connects to local emulators.

@@ -510,6 +510,7 @@ class _MessageInput extends StatelessWidget {
             ),
             const SizedBox(width: 8),
             IconButton.filled(
+              tooltip: 'Send message',
               onPressed: isSending ? null : onSend,
               icon: isSending
                   ? const SizedBox(

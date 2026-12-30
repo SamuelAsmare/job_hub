@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:go_router/go_router.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/widgets/data_load_error.dart';
 import '../providers/job_provider.dart';
@@ -98,10 +101,13 @@ class _CityJobSearchState extends ConsumerState<_CityJobSearch> {
 
 class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
     with WidgetsBindingObserver {
+  static const _locationConsentKey = 'job_hub_location_consent';
+
   double _selectedRadius = 10;
   LatLng? _searchCenter;
   LatLng? _mapCenter;
   bool _locationEnabled = false;
+  bool _hasConsented = false;
   bool _manualSearch = false;
   bool _waitingForSettings = false;
 
@@ -109,6 +115,57 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_restoreLocationAccess());
+  }
+
+  Future<void> _restoreLocationAccess() async {
+    var consented = false;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      consented = prefs.getBool(_locationConsentKey) ?? false;
+    } catch (_) {
+      // SharedPreferences may be unavailable in isolated widget tests.
+    }
+
+    if (consented) {
+      if (!mounted || _manualSearch) return;
+      setState(() {
+        _hasConsented = true;
+        _locationEnabled = true;
+      });
+      return;
+    }
+
+    var permissionGranted = false;
+    try {
+      final platform = ref.read(locationServiceProvider).platform;
+      final servicesEnabled = await platform.servicesEnabled();
+      if (servicesEnabled) {
+        final permission = await platform.checkPermission();
+        permissionGranted = permission == LocationPermission.whileInUse ||
+            permission == LocationPermission.always;
+      }
+    } catch (_) {
+      // Geolocator platform channel may be unavailable in widget tests.
+    }
+
+    if (!mounted || _manualSearch) return;
+    if (permissionGranted) {
+      setState(() {
+        _hasConsented = true;
+        _locationEnabled = true;
+      });
+      unawaited(_persistLocationConsent());
+    }
+  }
+
+  Future<void> _persistLocationConsent() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setBool(_locationConsentKey, true);
+    } catch (_) {
+      // Ignore storage failures when persisting consent.
+    }
   }
 
   @override
@@ -193,7 +250,12 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
                             '“Search this area”. Vacancies must have a map '
                             'pin to appear.',
                           )
-                        : const SizedBox.shrink(),
+                        : _buildMessage(
+                            'Found ${jobs.length} nearby '
+                            '${jobs.length == 1 ? 'job' : 'jobs'} within '
+                            '${_selectedRadius.toStringAsFixed(0)} km. '
+                            'Tap a red pin to view details.',
+                          ),
                   ),
                   Positioned(
                     right: 16,
@@ -228,6 +290,15 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
       );
 
   Future<void> _showRationale() async {
+    if (_hasConsented) {
+      setState(() {
+        _manualSearch = false;
+        _locationEnabled = true;
+      });
+      ref.invalidate(currentLocationProvider);
+      return;
+    }
+
     final accepted = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -249,10 +320,14 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
     );
     if (!mounted || accepted == null) return;
     setState(() {
+      _hasConsented = accepted;
       _manualSearch = !accepted;
       _locationEnabled = accepted;
     });
-    if (accepted) ref.invalidate(currentLocationProvider);
+    if (accepted) {
+      unawaited(_persistLocationConsent());
+      ref.invalidate(currentLocationProvider);
+    }
   }
 
   void _useCitySearch() => setState(() => _manualSearch = true);
@@ -305,18 +380,14 @@ class _NearbyJobsMapScreenState extends ConsumerState<NearbyJobsMapScreen>
               DropdownButton<double>(
                 value: _selectedRadius,
                 items: const [
-                  DropdownMenuItem(
-                    value: 5,
-                    child: Text('5 km'),
-                  ),
-                  DropdownMenuItem(
-                    value: 10,
-                    child: Text('10 km'),
-                  ),
-                  DropdownMenuItem(
-                    value: 20,
-                    child: Text('20 km'),
-                  ),
+                  DropdownMenuItem(value: 5, child: Text('5 km')),
+                  DropdownMenuItem(value: 10, child: Text('10 km')),
+                  DropdownMenuItem(value: 20, child: Text('20 km')),
+                  DropdownMenuItem(value: 50, child: Text('50 km')),
+                  DropdownMenuItem(value: 100, child: Text('100 km')),
+                  DropdownMenuItem(value: 250, child: Text('250 km')),
+                  DropdownMenuItem(value: 500, child: Text('500 km')),
+                  DropdownMenuItem(value: 1000, child: Text('1000 km')),
                 ],
                 onChanged: (radius) {
                   if (radius != null) {

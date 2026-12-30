@@ -204,6 +204,7 @@ class NotificationsScreen extends ConsumerWidget {
               ],
             ),
             child: IconButton(
+              tooltip: 'Back',
               padding: EdgeInsets.zero,
               icon: Icon(
                 Icons.arrow_back_ios_new_rounded,

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:job_hub/core/errors/api_exception.dart';
 import 'package:job_hub/features/jobs/data/services/location_service.dart';
 import 'package:job_hub/features/jobs/domain/models/job.dart';
@@ -23,7 +25,19 @@ class _SettingsPlatform extends LocationPlatform {
   }
 }
 
+class _GrantedPlatform extends LocationPlatform {
+  @override
+  Future<bool> servicesEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+}
+
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
   testWidgets('city search validates input and shows matching jobs without GPS',
       (tester) async {
     final job = Job(
@@ -135,5 +149,45 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('City or location'), findsOneWidget);
     expect(calls, 0);
+  });
+
+  testWidgets('loads location directly when OS permission is already granted',
+      (tester) async {
+    var calls = 0;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        locationServiceProvider.overrideWithValue(
+          LocationService(platform: _GrantedPlatform()),
+        ),
+        currentLocationProvider.overrideWith((ref) async {
+          calls++;
+          throw const LocationFailure(LocationFailureKind.unavailable);
+        }),
+      ],
+      child: const MaterialApp(home: NearbyJobsMapScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Find jobs near you'), findsNothing);
+    expect(find.text('Allow location for nearby jobs?'), findsNothing);
+    expect(calls, 1);
+  });
+
+  testWidgets('persists location consent across screen rebuilds',
+      (tester) async {
+    SharedPreferences.setMockInitialValues({'job_hub_location_consent': true});
+    var calls = 0;
+    await tester.pumpWidget(ProviderScope(
+      overrides: [
+        currentLocationProvider.overrideWith((ref) async {
+          calls++;
+          throw const LocationFailure(LocationFailureKind.denied);
+        }),
+      ],
+      child: const MaterialApp(home: NearbyJobsMapScreen()),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.text('Find jobs near you'), findsNothing);
+    expect(find.text('Allow location for nearby jobs?'), findsNothing);
+    expect(calls, 1);
   });
 }

@@ -1,11 +1,12 @@
 const { sendError } = require('../utils/response');
 
 class HttpError extends Error {
-  constructor(status, code, message) {
+  constructor(status, code, message, { expose = false } = {}) {
     super(message);
     this.name = 'HttpError';
     this.status = status;
     this.code = code;
+    this.expose = expose;
   }
 }
 
@@ -28,7 +29,8 @@ function errorMiddleware(error, req, res, next) {
         : 500;
   const isHttpError = error instanceof HttpError;
   const isProduction = process.env.NODE_ENV === 'production';
-  const canExposeDetails = !isProduction || (isHttpError && status < 500);
+  const canExposeDetails =
+    !isProduction || (isHttpError && (status < 500 || error.expose === true));
   const code =
     (canExposeDetails && isHttpError) ||
     (!isProduction && typeof error?.code === 'string')

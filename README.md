@@ -72,7 +72,13 @@ job_hub/
 
 ## Screenshots
 
-There are no captured application screenshots in the repository yet. The images in `assets/images/` are onboarding/auth illustrations, not screenshots. Add genuine screen captures under `docs/screenshots/` and link them here when available.
+| Welcome | Job Search | Job Details & AI Summary |
+| --- | --- | --- |
+| ![Welcome](docs/screenshots/welcome.jpg) | ![Job Search](docs/screenshots/job_search.jpg) | ![Job Details and AI Summary](docs/screenshots/job_details_ai.jpg) |
+
+| Apply for Job | Notifications |
+| --- | --- |
+| ![Apply for Job](docs/screenshots/apply_job.jpg) | ![Notifications](docs/screenshots/notifications.jpg) |
 
 ## TA setup and verification
 
@@ -185,15 +191,15 @@ Development builds without emulators require the development `google-services.js
 
 ### Production flavor
 
-Production does not enable emulators. Supply the actual deployed API base URL; no production API URL is configured in this repository:
+Production does not enable emulators. By default, production builds point to the deployed Express API at `https://jobhub-api-tbr4.onrender.com` (and can still be overridden with `--dart-define=API_BASE_URL=...`):
 
 ```bash
 flutter run --flavor production \
   --dart-define=APP_ENV=production \
-  --dart-define=API_BASE_URL=https://<deployed-api-base-url>
+  --dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com
 ```
 
-`API_BASE_URL` must be the base URL for the deployed `api` function, including any required function path. Production startup rejects emulator use, and API client construction fails clearly when the production URL has not been supplied.
+`API_BASE_URL` overrides the default base URL when passed (for example for local development). Production startup rejects emulator use.
 
 ## Build
 
@@ -205,12 +211,12 @@ flutter build apk --flavor development --debug \
   --dart-define=USE_FIREBASE_EMULATORS=true
 ```
 
-Production debug APK (real Firebase configuration; supply the deployed API URL to use API-backed screens):
+Production debug APK (real Firebase configuration; defaults to `https://jobhub-api-tbr4.onrender.com`):
 
 ```bash
 flutter build apk --flavor production --debug \
   --dart-define=APP_ENV=production \
-  --dart-define=API_BASE_URL=https://<deployed-api-base-url>
+  --dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com
 ```
 
 Production release App Bundle (requires locally configured release signing):
@@ -218,7 +224,7 @@ Production release App Bundle (requires locally configured release signing):
 ```bash
 flutter build appbundle --release --flavor production \
   --dart-define=APP_ENV=production \
-  --dart-define=API_BASE_URL=https://<deployed-api-base-url>
+  --dart-define=API_BASE_URL=https://jobhub-api-tbr4.onrender.com
 ```
 
 ### Local Android release signing

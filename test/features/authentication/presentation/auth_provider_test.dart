@@ -322,5 +322,20 @@ void main() {
       );
       expect(container.read(authProvider).isAuthenticated, isTrue);
     });
+
+    test('restoreSession restores authenticated user and signs out when null',
+        () async {
+      await container.read(authProvider.notifier).restoreSession();
+
+      expect(container.read(authProvider).user, testUser);
+      expect(container.read(app.currentUserIdProvider), testUser.id);
+      expect(container.read(app.currentUserRoleProvider), app.UserRole.jobSeeker);
+
+      repository.user = null;
+      await container.read(authProvider.notifier).restoreSession();
+
+      expect(container.read(authProvider).isAuthenticated, isFalse);
+      expect(container.read(app.currentUserIdProvider), isNull);
+    });
   });
 }
