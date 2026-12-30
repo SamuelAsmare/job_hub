@@ -43,15 +43,7 @@ class AiSummaryRepositoryImpl implements AiSummaryRepository {
             ),
             headers: {
               'Authorization': 'Bearer $token',
-              'Content-Type': 'application/json',
             },
-            body: jsonEncode({
-              'job': {
-                'title': title,
-                'description': description,
-                'requirements': requirements,
-              },
-            }),
           )
           .timeout(const Duration(seconds: AppConstants.networkTimeoutSeconds));
     } on TimeoutException {
